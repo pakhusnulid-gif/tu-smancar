@@ -1,5 +1,5 @@
 /* TU SMANCAR service worker — cache app shell, network-first untuk navigasi. */
-const CACHE = 'tu-smancar-v5';
+const CACHE = 'tu-smancar-v6';
 const APP_SHELL = [
   './',
   './index.html',

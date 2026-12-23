@@ -503,3 +503,16 @@ Pertanyaan berikut tidak menghalangi pembuatan mockup, tetapi perlu dikunci sebe
 4. Struktur database dan aturan penomoran dibangun.
 5. MVP dibangun dan diuji memakai contoh surat nyata client.
 6. Data awal unit, kop, kode, penandatangan, dan nomor terakhir dimasukkan sebelum go-live.
+
+
+## 18. Pembaruan 23 Desember 2026 (uji live)
+
+Berdasarkan uji live Admin TU, MVP dilengkapi:
+
+1. **Pangkat/golongan penandatangan** (`tu_signatories.rank_grade`) di Pengaturan Admin, tampil di blok tanda tangan di bawah nama dan di atas NIP pada pratinjau, detail, cetak, DOCX, dan ekspor PDF/JPG. NIP dibersihkan dari awalan "NIP" agar tidak dobel.
+2. **CRUD Pengaturan Admin penuh**: unit penerbit (nama, kode unit, nomor WhatsApp TU, pola nomor, kop), penandatangan, kode klasifikasi (unik per unit), serta unggah/ganti/hapus tanda tangan dan stempel. Konfirmasi hapus memakai modal aplikasi. Kode yang sudah dipakai surat dan unit yang masih berisi data ditolak dihapus dengan pesan jelas; penandatangan yang sudah mempunyai tanda tangan dinonaktifkan agar surat lama tidak berubah.
+3. **Menu Surat Masuk** untuk Staff TU/Admin TU dalam aplikasi yang sama: nomor agenda otomatis per tahun (dapat diubah), tanggal diterima/surat, nomor asal, pengirim, perihal, sifat, ditujukan kepada, disposisi/catatan, status baru/didisposisikan/selesai/diarsipkan, unggah dan lihat/unduh scan, cetak lembar disposisi, pencarian dan filter bulan/status/sifat, serta ringkasan surat masuk baru di dashboard TU.
+4. **Notifikasi dan loading di dalam aplikasi**: toast sukses/gagal/info yang dapat ditutup, modal konfirmasi aplikasi (tanpa dialog bawaan browser), overlay loading saat memuat data, spinner pada tombol proses, dan indikator progres berpindah halaman.
+5. **Draft wizard tidak hilang**: isian Buat Surat tersimpan otomatis di perangkat setiap perubahan, dipisah per pengguna login, dipulihkan di langkah terakhir setelah pindah menu/refresh/tab tertutup, dengan indikator waktu tersimpan dan tombol Mulai Surat Baru. Simpanan otomatis dibersihkan setelah pengajuan atau penyimpanan draft resmi.
+
+Database live memerlukan `supabase/04-pangkat-crud-surat-masuk.sql` (idempoten, berdiri sendiri).

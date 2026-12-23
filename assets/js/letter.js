@@ -9,6 +9,12 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  /* NIP disimpan tanpa awalan "NIP" agar tampil tidak dobel. */
+  function cleanNip(raw) {
+    return String(raw == null ? '' : raw).trim().replace(/^nip\.?\s*/i, '').trim();
+  }
+  function rankOf(s) { return (s && (s.rank_grade || s.rank_label)) || ''; }
+
   const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
     'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -182,8 +188,8 @@
           + '<div>' + esc(s.position_label) + ',</div>'
           + visual
           + '<div class="sign-name">' + esc(s.person_name || '(nama penandatangan)') + '</div>'
-          + (s.rank_label ? '<div>' + esc(s.rank_label) + '</div>' : '')
-          + (s.nip ? '<div>NIP. ' + esc(s.nip) + '</div>' : '')
+          + (rankOf(s) ? '<div>' + esc(rankOf(s)) + '</div>' : '')
+          + (cleanNip(s.nip) ? '<div>NIP. ' + esc(cleanNip(s.nip)) + '</div>' : '')
           + '</div>';
       }).join('')
       + '</div>'
@@ -249,8 +255,8 @@
       lines.push(s.position_label + ',');
       lines.push('', '', '');
       lines.push(s.person_name || '(nama penandatangan)');
-      if (s.rank_label) lines.push(s.rank_label);
-      if (s.nip) lines.push('NIP. ' + s.nip);
+      if (rankOf(s)) lines.push(rankOf(s));
+      if (cleanNip(s.nip)) lines.push('NIP. ' + cleanNip(s.nip));
       lines.push('');
     });
     if (letter.participants.length) {
@@ -422,7 +428,7 @@
   }
 
   window.TU_LETTER = {
-    esc, fmtDate, fmtDateShort, fmtTime, bodyParagraphs,
+    esc, cleanNip, rankOf, fmtDate, fmtDateShort, fmtTime, bodyParagraphs,
     previewHTML, plainText, normalizePhone, waTextToTU, waTextToGuru, waLink, docxBlob
   };
 })();

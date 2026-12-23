@@ -15,6 +15,20 @@
     batal: 'Batal'
   };
 
+  const INCOMING_STATUS = {
+    baru: 'Baru',
+    didisposisikan: 'Didisposisikan',
+    selesai: 'Selesai',
+    diarsipkan: 'Diarsipkan'
+  };
+
+  const SIFAT = {
+    biasa: 'Biasa',
+    penting: 'Penting',
+    segera: 'Segera',
+    rahasia: 'Rahasia'
+  };
+
   const ROLES = {
     guru: 'Guru/Panitia',
     staff_tu: 'Staff TU',
@@ -68,10 +82,10 @@
   ];
 
   const SIGNATORIES = [
-    { id: 'ttd-kepsek', unit_slug: 'sekolah', position_label: 'Kepala SMA Negeri 1 Bancar', person_name: '', nip: '', rank_label: '', signature_path: null, signature_width: 150, sort_order: 1 },
-    { id: 'ttd-ketua-dwp', unit_slug: 'dwp', position_label: 'Ketua DWP SMA Negeri 1 Bancar', person_name: '', nip: '', rank_label: '', signature_path: null, signature_width: 150, sort_order: 1 },
-    { id: 'ttd-pembina-osis', unit_slug: 'osis', position_label: 'Pembina OSIS', person_name: '', nip: '', rank_label: '', signature_path: null, signature_width: 150, sort_order: 1 },
-    { id: 'ttd-ketua-osis', unit_slug: 'osis', position_label: 'Ketua OSIS', person_name: '', nip: '', rank_label: '', signature_path: null, signature_width: 150, sort_order: 2 }
+    { id: 'ttd-kepsek', unit_slug: 'sekolah', position_label: 'Kepala SMA Negeri 1 Bancar', person_name: '', nip: '', rank_label: '', rank_grade: '', is_active: true, signature_path: null, signature_width: 150, sort_order: 1 },
+    { id: 'ttd-ketua-dwp', unit_slug: 'dwp', position_label: 'Ketua DWP SMA Negeri 1 Bancar', person_name: '', nip: '', rank_label: '', rank_grade: '', is_active: true, signature_path: null, signature_width: 150, sort_order: 1 },
+    { id: 'ttd-pembina-osis', unit_slug: 'osis', position_label: 'Pembina OSIS', person_name: '', nip: '', rank_label: '', rank_grade: '', is_active: true, signature_path: null, signature_width: 150, sort_order: 1 },
+    { id: 'ttd-ketua-osis', unit_slug: 'osis', position_label: 'Ketua OSIS', person_name: '', nip: '', rank_label: '', rank_grade: '', is_active: true, signature_path: null, signature_width: 150, sort_order: 2 }
   ];
 
   /* Template 12 sesuai PRD (termasuk pemberitahuan internal dari contoh TU 2026). units: unit yang boleh memakai template. */
@@ -212,6 +226,46 @@
     ];
   }
 
+  function seedIncoming() {
+    const year = new Date().getFullYear();
+    const mk = (o) => Object.assign({
+      id: 'masuk-' + Math.random().toString(36).slice(2, 9),
+      agenda_number: 1, agenda_year: year, incoming_number: '001/' + year,
+      received_date: dateOnly(0), letter_date: dateOnly(-2),
+      origin_number: '', sender: '', subject: '', sifat: 'biasa',
+      addressed_to: 'Kepala SMA Negeri 1 Bancar', disposition_note: '',
+      status: 'baru', storage_path: null, scan_name: '', scan_mime: '', scan_data: null,
+      recorded_by: 'demo-staff', recorded_by_name: DEMO_USERS.staff_tu.full_name,
+      created_at: isoDaysFromNow(0, 9), updated_at: isoDaysFromNow(0, 9)
+    }, o);
+    return [
+      mk({
+        id: 'demo-masuk-1', agenda_number: 3, incoming_number: '003/' + year,
+        received_date: dateOnly(0), letter_date: dateOnly(-1),
+        origin_number: '421.3/118/' + year, sender: 'Dinas Pendidikan Provinsi Jawa Timur',
+        subject: 'Undangan rapat koordinasi kepala sekolah', sifat: 'penting',
+        addressed_to: 'Kepala SMA Negeri 1 Bancar', status: 'baru'
+      }),
+      mk({
+        id: 'demo-masuk-2', agenda_number: 2, incoming_number: '002/' + year,
+        received_date: dateOnly(-2), letter_date: dateOnly(-4),
+        origin_number: '005/214/' + year, sender: 'Kecamatan Bancar',
+        subject: 'Permohonan data kegiatan sekolah', sifat: 'biasa',
+        addressed_to: 'Waka Kesiswaan',
+        disposition_note: 'Mohon disiapkan datanya, diteruskan ke Waka Kesiswaan.',
+        status: 'didisposisikan'
+      }),
+      mk({
+        id: 'demo-masuk-3', agenda_number: 1, incoming_number: '001/' + year,
+        received_date: dateOnly(-6), letter_date: dateOnly(-8),
+        origin_number: '800/97/' + year, sender: 'Cabang Dinas Pendidikan Wilayah Bojonegoro - Tuban',
+        subject: 'Pemberitahuan jadwal supervisi', sifat: 'segera',
+        addressed_to: 'Kepala SMA Negeri 1 Bancar',
+        disposition_note: 'Sudah dibaca dan dijadwalkan.', status: 'selesai'
+      })
+    ];
+  }
+
   function roman(month) {
     return ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][month - 1];
   }
@@ -226,5 +280,5 @@
     return counters;
   }
 
-  window.TU_DATA = { STATUS, ROLES, UNITS, CODES, SIGNATORIES, TEMPLATES, DEMO_USERS, seedLetters, seedCounters, roman };
+  window.TU_DATA = { STATUS, INCOMING_STATUS, SIFAT, ROLES, UNITS, CODES, SIGNATORIES, TEMPLATES, DEMO_USERS, seedLetters, seedIncoming, seedCounters, roman };
 })();

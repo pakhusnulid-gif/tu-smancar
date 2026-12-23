@@ -98,6 +98,7 @@ create table if not exists public.tu_signatories (
   person_name text,
   nip text,
   rank_label text,
+  rank_grade text,
   -- Gambar tanda tangan PNG transparan di bucket surat-smancar:
   -- aset/tanda-tangan/<id>.png, lebar tampil di surat (px).
   signature_path text,
@@ -324,19 +325,28 @@ comment on table public.tu_number_counters is
   'Penghitung urutan nomor per seri. Untuk migrasi, Admin TU mengisi last_number sesuai nomor terakhir buku agenda manual.';
 
 -- ------------------------------------------------------------
--- 5. SURAT MASUK DAN DISPOSISI (disiapkan untuk fase 2)
+-- 5. SURAT MASUK DAN DISPOSISI (menu Surat Masuk Staff TU)
 -- ------------------------------------------------------------
 
 create table if not exists public.tu_incoming_letters (
   id uuid primary key default gen_random_uuid(),
   received_date date not null default current_date,
+  agenda_number integer,
+  agenda_year integer,
   incoming_number text,
   letter_date date,
+  origin_number text,
   sender text not null,
   subject text not null,
   sifat text not null default 'biasa'
     check (sifat in ('biasa', 'penting', 'segera', 'rahasia')),
+  addressed_to text,
+  disposition_note text,
+  status text not null default 'baru'
+    check (status in ('baru', 'didisposisikan', 'selesai', 'diarsipkan')),
   storage_path text,
+  scan_name text,
+  scan_mime text,
   recorded_by uuid references public.tu_profiles (id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -356,6 +366,30 @@ create table if not exists public.tu_dispositions (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Untuk database yang sudah terlanjur dibuat dari versi sebelumnya
+-- (setara 04-pangkat-crud-surat-masuk.sql).
+alter table public.tu_signatories
+  add column if not exists rank_grade text;
+alter table public.tu_incoming_letters
+  add column if not exists agenda_number integer;
+alter table public.tu_incoming_letters
+  add column if not exists agenda_year integer;
+alter table public.tu_incoming_letters
+  add column if not exists origin_number text;
+alter table public.tu_incoming_letters
+  add column if not exists addressed_to text;
+alter table public.tu_incoming_letters
+  add column if not exists disposition_note text;
+alter table public.tu_incoming_letters
+  add column if not exists status text not null default 'baru';
+alter table public.tu_incoming_letters
+  add column if not exists scan_name text;
+alter table public.tu_incoming_letters
+  add column if not exists scan_mime text;
+create unique index if not exists tu_incoming_agenda_unique
+  on public.tu_incoming_letters (agenda_year, agenda_number)
+  where agenda_number is not null;
 
 create table if not exists public.tu_audit_logs (
   id uuid primary key default gen_random_uuid(),
@@ -1167,6 +1201,25 @@ create policy tu_storage_aset_delete on storage.objects
     and name like 'aset/%'
     and public.tu_is_admin()
   );
+
+-- Scan surat masuk: masuk/<id>/..., hanya Staff/Admin TU.
+drop policy if exists tu_storage_masuk_select on storage.objects;
+create policy tu_storage_masuk_select on storage.objects
+  for select to authenticated
+  using (bucket_id = 'surat-smancar' and name like 'masuk/%' and public.tu_is_staff());
+drop policy if exists tu_storage_masuk_insert on storage.objects;
+create policy tu_storage_masuk_insert on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'surat-smancar' and name like 'masuk/%' and public.tu_is_staff());
+drop policy if exists tu_storage_masuk_update on storage.objects;
+create policy tu_storage_masuk_update on storage.objects
+  for update to authenticated
+  using (bucket_id = 'surat-smancar' and name like 'masuk/%' and public.tu_is_staff())
+  with check (bucket_id = 'surat-smancar' and name like 'masuk/%' and public.tu_is_staff());
+drop policy if exists tu_storage_masuk_delete on storage.objects;
+create policy tu_storage_masuk_delete on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'surat-smancar' and name like 'masuk/%' and public.tu_is_staff());
 
 -- ------------------------------------------------------------
 -- 12. SEED AWAL: UNIT, KODE, PENANDATANGAN, TEMPLATE

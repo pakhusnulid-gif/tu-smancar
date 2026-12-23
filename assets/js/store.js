@@ -11,7 +11,7 @@
   const Store = {
     mode: (CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY) ? 'supabase' : 'demo',
     user: null,
-    state: { units: [], codes: [], signatories: [], templates: [], letters: [], counters: {} },
+    state: { units: [], codes: [], signatories: [], templates: [], letters: [], incoming: [], counters: {} },
     session: null,
 
     /* ---------- util ---------- */
@@ -23,9 +23,13 @@
     unitBySlug(slug) { return this.state.units.find((u) => u.slug === slug); },
     templateBySlug(slug) { return this.state.templates.find((t) => t.slug === slug); },
     letterById(id) { return this.state.letters.find((l) => l.id === id); },
+    cleanNip(raw) {
+      return String(raw == null ? '' : raw).trim().replace(/^nip\.?\s*/i, '').trim();
+    },
+    incomingById(id) { return this.state.incoming.find((x) => x.id === id); },
     signatoriesOf(unitSlug) {
       return this.state.signatories
-        .filter((s) => s.unit_slug === unitSlug)
+        .filter((s) => s.unit_slug === unitSlug && s.is_active !== false)
         .sort((a, b) => (a.sort_order || 1) - (b.sort_order || 1));
     },
 
@@ -35,22 +39,33 @@
       return {
         units: this.clone(D.UNITS), codes: this.clone(D.CODES),
         signatories: this.clone(D.SIGNATORIES), letters,
+        incoming: D.seedIncoming(),
         counters: D.seedCounters(letters), role: 'guru'
       };
     },
     demoLoad() {
       try {
         const raw = localStorage.getItem(DEMO_KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const data = JSON.parse(raw);
+          // Migrasi data demo lama: surat masuk dan pangkat/golongan.
+          if (!Array.isArray(data.incoming)) data.incoming = D.seedIncoming();
+          (data.signatories || []).forEach((x) => {
+            if (x.rank_grade === undefined) x.rank_grade = x.rank_label || '';
+            if (x.is_active === undefined) x.is_active = true;
+            x.nip = this.cleanNip(x.nip);
+          });
+          return data;
+        }
       } catch (e) { /* abaikan */ }
       const seed = this.demoSeed();
       localStorage.setItem(DEMO_KEY, JSON.stringify(seed));
       return seed;
     },
     demoSave() {
-      const { units, codes, signatories, letters, counters } = this.state;
+      const { units, codes, signatories, letters, incoming, counters } = this.state;
       localStorage.setItem(DEMO_KEY, JSON.stringify({
-        units, codes, signatories, letters, counters,
+        units, codes, signatories, letters, incoming, counters,
         role: this.user ? this.user.role : 'guru'
       }));
     },
@@ -83,8 +98,15 @@
       let data = null;
       try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
       if (!res.ok) {
-        const msg = (data && (data.message || data.msg || data.error_description || data.error))
+        let msg = (data && (data.message || data.msg || data.error_description || data.error))
           || ('Permintaan gagal (' + res.status + ')');
+        if (/duplicate key|unique constraint/i.test(msg)) {
+          msg = 'Data yang sama sudah ada. Periksa kembali isian yang harus unik, misalnya kode klasifikasi pada unit yang sama.';
+        } else if (/foreign key/i.test(msg)) {
+          msg = 'Data ini masih dipakai data lain, jadi tidak dapat dihapus. Nonaktifkan atau ubah saja datanya.';
+        } else if (/row-level security|permission denied/i.test(msg)) {
+          msg = 'Akun Anda tidak mempunyai izin untuk tindakan ini. Hubungi Admin TU.';
+        }
         throw new Error(msg);
       }
       return data;
@@ -120,7 +142,11 @@
         letterhead: normalizeLetterhead(u.letterhead)
       }));
       this.state.codes = codes.map((c) => Object.assign({}, c, { unit_slug: unitSlug[c.unit_id] }));
-      this.state.signatories = signatories.map((s) => Object.assign({}, s, { unit_slug: unitSlug[s.unit_id] }));
+      this.state.signatories = signatories.map((s) => Object.assign({}, s, {
+        unit_slug: unitSlug[s.unit_id],
+        rank_grade: s.rank_grade || s.rank_label || '',
+        nip: this.cleanNip(s.nip)
+      }));
       // Gabungkan template database dengan metadata formulir lokal.
       const merged = {};
       dbTemplates.forEach((t) => {
@@ -160,6 +186,19 @@
         files: l.tu_letter_files || [],
         created_at: l.created_at, updated_at: l.updated_at
       }));
+      // Surat masuk hanya untuk Staff/Admin TU (RLS mengembalikan
+      // kosong untuk guru). Gagal muat tidak menggagalkan aplikasi.
+      try {
+        const incoming = await this.sbFetch(
+          '/rest/v1/tu_incoming_letters?select=*&order=received_date.desc,created_at.desc');
+        this.state.incoming = incoming.map((x) => Object.assign({
+          agenda_number: null, agenda_year: null, origin_number: '',
+          addressed_to: '', disposition_note: '', status: 'baru',
+          scan_name: '', scan_mime: '', scan_data: null, recorded_by_name: ''
+        }, x));
+      } catch (e) {
+        this.state.incoming = [];
+      }
       await this.resolveAssets();
     },
 
@@ -256,6 +295,7 @@
         const seed = this.demoLoad();
         this.state.units = seed.units; this.state.codes = seed.codes;
         this.state.signatories = seed.signatories; this.state.letters = seed.letters;
+        this.state.incoming = seed.incoming || [];
         this.state.counters = seed.counters || {};
         this.state.templates = this.clone(D.TEMPLATES);
         this.user = this.clone(D.DEMO_USERS[seed.role || 'guru']);
@@ -472,6 +512,386 @@
       await this.sbLoadAll();
     },
 
+
+    /* ---------- CRUD master data (Admin TU) ---------- */
+    async saveSignatory(data) {
+      const clean = {
+        unit_slug: data.unit_slug,
+        position_label: String(data.position_label || '').trim(),
+        person_name: String(data.person_name || '').trim(),
+        rank_grade: String(data.rank_grade || '').trim(),
+        nip: this.cleanNip(data.nip),
+        sort_order: Number(data.sort_order) || 1,
+        is_active: data.is_active !== false
+      };
+      if (!clean.position_label) throw new Error('Jabatan penandatangan wajib diisi.');
+      if (!this.unitBySlug(clean.unit_slug)) throw new Error('Unit penandatangan tidak ditemukan.');
+      if (this.mode === 'demo') {
+        let row = data.id ? this.state.signatories.find((x) => x.id === data.id) : null;
+        if (row) Object.assign(row, clean, { rank_label: clean.rank_grade });
+        else {
+          row = Object.assign({
+            id: 'ttd-' + this.uid().slice(0, 8), signature_path: null,
+            signature_url: null, signature_width: 150
+          }, clean, { rank_label: clean.rank_grade });
+          this.state.signatories.push(row);
+        }
+        this.demoSave();
+        return row;
+      }
+      const unit = this.unitBySlug(clean.unit_slug);
+      const payload = {
+        unit_id: unit.id, position_label: clean.position_label,
+        person_name: clean.person_name || null, nip: clean.nip || null,
+        rank_grade: clean.rank_grade || null, rank_label: clean.rank_grade || null,
+        sort_order: clean.sort_order, is_active: clean.is_active
+      };
+      const send = async (body) => {
+        if (data.id) {
+          const rows = await this.sbFetch('/rest/v1/tu_signatories?id=eq.' + data.id, {
+            method: 'PATCH', headers: { Prefer: 'return=representation' }, body
+          });
+          return rows[0];
+        }
+        const rows = await this.sbFetch('/rest/v1/tu_signatories', {
+          method: 'POST', headers: { Prefer: 'return=representation' }, body
+        });
+        return rows[0];
+      };
+      let saved;
+      try {
+        saved = await send(payload);
+      } catch (e) {
+        if (!/rank_grade/i.test(e.message)) throw e;
+        const fallback = Object.assign({}, payload);
+        delete fallback.rank_grade;
+        saved = await send(fallback);
+        saved.rank_grade = clean.rank_grade;
+        saved._rankWarning = 'Pangkat/golongan tersimpan di layar ini, tetapi kolom rank_grade belum ada di database. Jalankan supabase/04-pangkat-crud-surat-masuk.sql agar tersimpan permanen.';
+      }
+      const row = Object.assign({}, saved, {
+        unit_slug: clean.unit_slug, rank_grade: saved.rank_grade || clean.rank_grade,
+        nip: this.cleanNip(saved.nip),
+        signature_url: data.id
+          ? (this.state.signatories.find((x) => x.id === data.id) || {}).signature_url || null
+          : null
+      });
+      const i = this.state.signatories.findIndex((x) => x.id === row.id);
+      if (i >= 0) this.state.signatories[i] = row; else this.state.signatories.push(row);
+      return row;
+    },
+
+    async deleteSignatory(id) {
+      const row = this.state.signatories.find((x) => x.id === id);
+      if (!row) throw new Error('Penandatangan tidak ditemukan.');
+      // Penandatangan yang sudah mempunyai tanda tangan terunggah dianggap
+      // sudah dipakai surat: dinonaktifkan, bukan dihapus, agar surat lama
+      // dan arsipnya tidak berubah.
+      if (row.signature_path) {
+        row.is_active = false;
+        if (this.mode === 'demo') this.demoSave();
+        else {
+          await this.sbFetch('/rest/v1/tu_signatories?id=eq.' + id, {
+            method: 'PATCH', body: { is_active: false }
+          });
+        }
+        return { deactivated: true, row };
+      }
+      if (this.mode === 'demo') {
+        this.state.signatories = this.state.signatories.filter((x) => x.id !== id);
+        this.demoSave();
+      } else {
+        await this.sbFetch('/rest/v1/tu_signatories?id=eq.' + id, { method: 'DELETE' });
+        this.state.signatories = this.state.signatories.filter((x) => x.id !== id);
+      }
+      return { deactivated: false, row };
+    },
+
+    async saveCode(data) {
+      const clean = {
+        unit_slug: data.unit_slug,
+        code: String(data.code || '').trim(),
+        label: String(data.label || '').trim(),
+        is_active: data.is_active !== false
+      };
+      if (!clean.code) throw new Error('Kode klasifikasi wajib diisi.');
+      if (!clean.label) throw new Error('Label kode klasifikasi wajib diisi.');
+      const unit = this.unitBySlug(clean.unit_slug);
+      if (!unit) throw new Error('Unit kode klasifikasi tidak ditemukan.');
+      const dup = this.state.codes.find((c) => c.unit_slug === clean.unit_slug
+        && c.code.toLowerCase() === clean.code.toLowerCase() && c.id !== data.id);
+      if (dup) throw new Error('Kode ' + clean.code + ' sudah ada pada unit ' + unit.name + '. Kode harus unik per unit.');
+      if (this.mode === 'demo') {
+        let row = data.id ? this.state.codes.find((x) => x.id === data.id) : null;
+        if (row) Object.assign(row, clean);
+        else {
+          row = Object.assign({ id: 'kode-' + this.uid().slice(0, 8) }, clean);
+          this.state.codes.push(row);
+        }
+        this.demoSave();
+        return row;
+      }
+      const payload = {
+        unit_id: unit.id, code: clean.code, label: clean.label, is_active: clean.is_active
+      };
+      const rows = data.id
+        ? await this.sbFetch('/rest/v1/tu_classification_codes?id=eq.' + data.id, {
+          method: 'PATCH', headers: { Prefer: 'return=representation' }, body: payload })
+        : await this.sbFetch('/rest/v1/tu_classification_codes', {
+          method: 'POST', headers: { Prefer: 'return=representation' }, body: payload });
+      const row = Object.assign({}, rows[0], { unit_slug: clean.unit_slug });
+      const i = this.state.codes.findIndex((x) => x.id === row.id);
+      if (i >= 0) this.state.codes[i] = row; else this.state.codes.push(row);
+      return row;
+    },
+
+    async deleteCode(id) {
+      const row = this.state.codes.find((x) => x.id === id);
+      if (!row) throw new Error('Kode klasifikasi tidak ditemukan.');
+      const used = this.state.letters.some((l) => l.unit_slug === row.unit_slug
+        && l.classification_code === row.code);
+      if (used) {
+        throw new Error('Kode ' + row.code + ' sudah dipakai surat yang tercatat, jadi tidak dapat dihapus. '
+          + 'Ubah labelnya saja bila perlu, agar buku agenda lama tetap terbaca.');
+      }
+      if (this.mode === 'demo') {
+        this.state.codes = this.state.codes.filter((x) => x.id !== id);
+        this.demoSave();
+      } else {
+        await this.sbFetch('/rest/v1/tu_classification_codes?id=eq.' + id, { method: 'DELETE' });
+        this.state.codes = this.state.codes.filter((x) => x.id !== id);
+      }
+      return row;
+    },
+
+    async saveUnit(data) {
+      const name = String(data.name || '').trim();
+      if (!name) throw new Error('Nama unit wajib diisi.');
+      const slug = data.id
+        ? (this.state.units.find((u) => u.id === data.id) || {}).slug
+        : name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      if (!slug) throw new Error('Nama unit tidak menghasilkan slug yang valid.');
+      const dup = this.state.units.find((u) => u.slug === slug && u.id !== data.id);
+      if (dup) throw new Error('Unit dengan nama serupa sudah ada (' + dup.name + ').');
+      const lines = String(data.letterhead_lines || '').split('\n')
+        .map((x) => x.trim()).filter(Boolean);
+      const clean = {
+        slug, name,
+        unit_code: String(data.unit_code || slug.toUpperCase()).trim(),
+        number_pattern: String(data.number_pattern || '{nomor}/{unit}/{tahun}').trim(),
+        wa_number: String(data.wa_number || '').trim(),
+        letterhead: {
+          lines: lines.length ? lines : [name.toUpperCase()],
+          address: String(data.letterhead_address || '').trim(),
+          contact: String(data.letterhead_contact || '').trim()
+        }
+      };
+      if (!clean.number_pattern.includes('{nomor}')) {
+        throw new Error('Pola nomor wajib memuat token {nomor}, misalnya {kode}/{nomor}/{unit}/{tahun}.');
+      }
+      if (this.mode === 'demo') {
+        let row = data.id ? this.state.units.find((x) => x.id === data.id) : null;
+        if (row) Object.assign(row, clean);
+        else {
+          row = Object.assign({
+            id: 'unit-' + slug, sequence_scope: 'unit', reset_period: 'yearly',
+            sequence_padding: 3, stamp_path: null, stamp_url: null, stamp_width: 110,
+            is_active: true
+          }, clean);
+          this.state.units.push(row);
+        }
+        this.demoSave();
+        return row;
+      }
+      const payload = {
+        slug: clean.slug, name: clean.name, unit_code: clean.unit_code,
+        number_pattern: clean.number_pattern, wa_number: clean.wa_number || null,
+        letterhead: clean.letterhead
+      };
+      if (!data.id) {
+        payload.sequence_scope = 'unit';
+        payload.reset_period = 'yearly';
+        payload.sequence_padding = 3;
+      }
+      const rows = data.id
+        ? await this.sbFetch('/rest/v1/tu_units?id=eq.' + data.id, {
+          method: 'PATCH', headers: { Prefer: 'return=representation' }, body: payload })
+        : await this.sbFetch('/rest/v1/tu_units', {
+          method: 'POST', headers: { Prefer: 'return=representation' }, body: payload });
+      const existing = data.id ? this.state.units.find((x) => x.id === data.id) : null;
+      const row = Object.assign({}, existing || {}, rows[0], clean, {
+        stamp_url: existing ? existing.stamp_url : null
+      });
+      const i = this.state.units.findIndex((x) => x.id === row.id);
+      if (i >= 0) this.state.units[i] = row; else this.state.units.push(row);
+      return row;
+    },
+
+    async deleteUnit(id) {
+      const row = this.state.units.find((x) => x.id === id);
+      if (!row) throw new Error('Unit tidak ditemukan.');
+      const reasons = [];
+      if (this.state.letters.some((l) => l.unit_slug === row.slug)) reasons.push('surat keluar');
+      if (this.state.templates.some((t) => t.units.includes(row.slug))) reasons.push('template');
+      if (this.state.signatories.some((x) => x.unit_slug === row.slug)) reasons.push('penandatangan');
+      if (this.state.codes.some((x) => x.unit_slug === row.slug)) reasons.push('kode klasifikasi');
+      if (reasons.length) {
+        throw new Error('Unit ' + row.name + ' tidak dapat dihapus karena masih mempunyai '
+          + reasons.join(', ') + '. Hapus atau pindahkan data tersebut lebih dulu, '
+          + 'atau cukup ubah nama dan nomor WA-nya.');
+      }
+      if (this.mode === 'demo') {
+        this.state.units = this.state.units.filter((x) => x.id !== id);
+        this.demoSave();
+      } else {
+        await this.sbFetch('/rest/v1/tu_units?id=eq.' + id, { method: 'DELETE' });
+        this.state.units = this.state.units.filter((x) => x.id !== id);
+      }
+      return row;
+    },
+
+    /* ---------- surat masuk ---------- */
+    nextAgendaNumber(year, exceptId) {
+      const nums = this.state.incoming
+        .filter((x) => Number(x.agenda_year) === Number(year) && x.id !== exceptId)
+        .map((x) => Number(x.agenda_number) || 0);
+      return (nums.length ? Math.max.apply(null, nums) : 0) + 1;
+    },
+
+    async saveIncoming(data, file) {
+      const received = data.received_date || new Date().toISOString().slice(0, 10);
+      const year = Number(received.slice(0, 4)) || new Date().getFullYear();
+      let agenda = Number(data.agenda_number) || 0;
+      if (!agenda) agenda = this.nextAgendaNumber(year, data.id);
+      const dup = this.state.incoming.find((x) => Number(x.agenda_year) === year
+        && Number(x.agenda_number) === agenda && x.id !== data.id);
+      if (dup) {
+        throw new Error('Nomor agenda masuk ' + agenda + ' tahun ' + year
+          + ' sudah dipakai surat dari ' + dup.sender + '. Gunakan nomor lain.');
+      }
+      const clean = {
+        agenda_number: agenda, agenda_year: year,
+        incoming_number: String(agenda).padStart(3, '0') + '/' + year,
+        received_date: received,
+        letter_date: data.letter_date || null,
+        origin_number: String(data.origin_number || '').trim(),
+        sender: String(data.sender || '').trim(),
+        subject: String(data.subject || '').trim(),
+        sifat: data.sifat || 'biasa',
+        addressed_to: String(data.addressed_to || '').trim(),
+        disposition_note: String(data.disposition_note || '').trim(),
+        status: data.status || 'baru'
+      };
+      if (!clean.sender) throw new Error('Pengirim/instansi surat masuk wajib diisi.');
+      if (!clean.subject) throw new Error('Perihal surat masuk wajib diisi.');
+      if (file && file.size > 15 * 1024 * 1024) {
+        throw new Error('Berkas scan terlalu besar (maksimal 15 MB). Kecilkan dulu fotonya.');
+      }
+
+      if (this.mode === 'demo') {
+        let row = data.id ? this.incomingById(data.id) : null;
+        if (file) {
+          if (file.size > 3 * 1024 * 1024) {
+            throw new Error('Di Mode Demo scan maksimal 3 MB agar muat di penyimpanan perangkat.');
+          }
+          clean.scan_name = file.name;
+          clean.scan_mime = file.type || '';
+          clean.scan_data = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+          clean.storage_path = 'demo/' + file.name;
+        }
+        if (row) Object.assign(row, clean, { updated_at: new Date().toISOString() });
+        else {
+          row = Object.assign({
+            id: 'masuk-' + this.uid().slice(0, 8), storage_path: null,
+            scan_name: '', scan_mime: '', scan_data: null,
+            recorded_by: this.user.id, recorded_by_name: this.user.full_name,
+            created_at: new Date().toISOString(), updated_at: new Date().toISOString()
+          }, clean);
+          this.state.incoming.unshift(row);
+        }
+        this.demoSave();
+        return row;
+      }
+
+      const payload = Object.assign({}, clean, { recorded_by: this.user.id });
+      delete payload.scan_data;
+      const send = async (body) => {
+        const rows = data.id
+          ? await this.sbFetch('/rest/v1/tu_incoming_letters?id=eq.' + data.id, {
+            method: 'PATCH', headers: { Prefer: 'return=representation' }, body })
+          : await this.sbFetch('/rest/v1/tu_incoming_letters', {
+            method: 'POST', headers: { Prefer: 'return=representation' }, body });
+        return rows[0];
+      };
+      let saved;
+      try {
+        saved = await send(payload);
+      } catch (e) {
+        if (/agenda_number|agenda_year|origin_number|addressed_to|disposition_note|status|scan_name|scan_mime/i.test(e.message)) {
+          throw new Error('Kolom surat masuk belum lengkap di database. '
+            + 'Jalankan supabase/04-pangkat-crud-surat-masuk.sql di SQL Editor Supabase, lalu coba lagi. (' + e.message + ')');
+        }
+        throw e;
+      }
+      if (file) {
+        const path = 'masuk/' + saved.id + '/' + Date.now() + '-'
+          + file.name.replace(/[^\w.\-]+/g, '_');
+        await this.sbFetch('/storage/v1/object/surat-smancar/' + path, {
+          method: 'POST',
+          headers: { 'Content-Type': file.type || 'application/octet-stream', 'x-upsert': 'true' },
+          body: file
+        });
+        const rows = await this.sbFetch('/rest/v1/tu_incoming_letters?id=eq.' + saved.id, {
+          method: 'PATCH', headers: { Prefer: 'return=representation' },
+          body: { storage_path: path, scan_name: file.name, scan_mime: file.type || null }
+        });
+        saved = rows[0];
+      }
+      const existing = data.id ? this.incomingById(data.id) : null;
+      const row = Object.assign({ scan_data: null, recorded_by_name: this.user.full_name },
+        existing || {}, saved);
+      const i = this.state.incoming.findIndex((x) => x.id === row.id);
+      if (i >= 0) this.state.incoming[i] = row; else this.state.incoming.unshift(row);
+      return row;
+    },
+
+    async deleteIncoming(id) {
+      const row = this.incomingById(id);
+      if (!row) throw new Error('Surat masuk tidak ditemukan.');
+      if (this.mode === 'demo') {
+        this.state.incoming = this.state.incoming.filter((x) => x.id !== id);
+        this.demoSave();
+        return row;
+      }
+      await this.sbFetch('/rest/v1/tu_incoming_letters?id=eq.' + id, { method: 'DELETE' });
+      this.state.incoming = this.state.incoming.filter((x) => x.id !== id);
+      if (row.storage_path) {
+        try {
+          await this.sbFetch('/storage/v1/object/surat-smancar/' + row.storage_path,
+            { method: 'DELETE' });
+        } catch (e) { /* berkas yatim tidak menghalangi penghapusan catatan */ }
+      }
+      return row;
+    },
+
+    /* URL siap buka untuk scan surat masuk (signed URL di Supabase). */
+    async incomingScanObjectUrl(item) {
+      if (this.mode === 'demo') {
+        if (!item.scan_data) throw new Error('Surat masuk ini belum mempunyai scan.');
+        return item.scan_data;
+      }
+      if (!item.storage_path) throw new Error('Surat masuk ini belum mempunyai scan.');
+      const signed = await this.sbFetch(
+        '/storage/v1/object/sign/surat-smancar/' + item.storage_path,
+        { method: 'POST', body: { expiresIn: 600 } });
+      return CFG.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1' + signed.signedURL;
+    },
+
     async saveSettings() {
       if (this.mode === 'demo') { this.demoSave(); return; }
       for (const unit of this.state.units) {
@@ -492,14 +912,16 @@
           await this.sbFetch('/rest/v1/tu_signatories?id=eq.' + s.id, {
             method: 'PATCH',
             body: {
-              person_name: s.person_name || null, nip: s.nip || null,
-              rank_label: s.rank_label || null, signature_width: s.signature_width || 150
+              person_name: s.person_name || null, nip: this.cleanNip(s.nip) || null,
+              rank_grade: s.rank_grade || s.rank_label || null,
+              rank_label: s.rank_grade || s.rank_label || null,
+              signature_width: s.signature_width || 150
             }
           });
         } catch (e) {
           await this.sbFetch('/rest/v1/tu_signatories?id=eq.' + s.id, {
             method: 'PATCH',
-            body: { person_name: s.person_name || null, nip: s.nip || null, rank_label: s.rank_label || null }
+            body: { person_name: s.person_name || null, nip: this.cleanNip(s.nip) || null, rank_label: s.rank_grade || s.rank_label || null }
           });
         }
       }
