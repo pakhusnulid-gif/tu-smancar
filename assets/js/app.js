@@ -543,6 +543,91 @@
     return '<button class="btn btn-outline btn-sm" data-detail="' + l.id + '">'
       + esc(label || 'Detail') + '</button>';
   }
+
+  /* ---------- pratinjau A4 pas layar + perbesar ---------- */
+  const A4_DESIGN_W = 794;
+  function fitOnePreview(wrap) {
+    const a4 = wrap.querySelector(':scope > .a4, :scope > .a4-stage > .a4');
+    if (!a4) return;
+    let stage = wrap.querySelector(':scope > .a4-stage');
+    if (!stage) {
+      stage = document.createElement('div');
+      stage.className = 'a4-stage';
+      wrap.insertBefore(stage, a4);
+      stage.appendChild(a4);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-blue btn-sm preview-zoom-btn';
+      btn.textContent = '⛶ Perbesar';
+      btn.addEventListener('click', (e) => { e.stopPropagation(); openPreviewViewer(a4); });
+      wrap.appendChild(btn);
+      stage.addEventListener('click', () => openPreviewViewer(a4));
+    }
+    const avail = wrap.clientWidth - 16;
+    if (avail <= 0) return;
+    const scale = Math.min(1, avail / A4_DESIGN_W);
+    a4.style.width = A4_DESIGN_W + 'px';
+    a4.style.maxWidth = 'none';
+    a4.style.margin = '0';
+    a4.style.transform = 'scale(' + scale + ')';
+    a4.style.transformOrigin = 'top left';
+    stage.style.width = (A4_DESIGN_W * scale) + 'px';
+    stage.style.height = (a4.offsetHeight * scale) + 'px';
+    stage.style.margin = '0 auto';
+  }
+  function fitPreviews(root) {
+    $$('.preview-wrap', root || document).forEach(fitOnePreview);
+  }
+  let previewResizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(previewResizeTimer);
+    previewResizeTimer = setTimeout(() => fitPreviews(document), 120);
+  });
+  function openPreviewViewer(sourceA4) {
+    closePreviewViewer();
+    const overlay = document.createElement('div');
+    overlay.className = 'preview-viewer';
+    overlay.id = 'preview-viewer';
+    overlay.innerHTML = '<div class="preview-viewer-bar">'
+      + '<strong>Pratinjau Surat</strong><span class="spacer"></span>'
+      + '<button type="button" class="btn btn-outline btn-sm" data-zoom="fit">Pas Layar</button>'
+      + '<button type="button" class="btn btn-outline btn-sm" data-zoom="out" aria-label="Perkecil">−</button>'
+      + '<button type="button" class="btn btn-outline btn-sm" data-zoom="in" aria-label="Perbesar">＋</button>'
+      + '<button type="button" class="btn btn-gold btn-sm" data-zoom="close">Tutup</button></div>'
+      + '<div class="preview-viewer-scroll"><div class="a4-stage"></div></div>';
+    document.body.appendChild(overlay);
+    const clone = sourceA4.cloneNode(true);
+    clone.removeAttribute('style');
+    clone.style.width = A4_DESIGN_W + 'px';
+    clone.style.maxWidth = 'none';
+    clone.style.margin = '0';
+    clone.style.transformOrigin = 'top left';
+    const stage = overlay.querySelector('.a4-stage');
+    stage.appendChild(clone);
+    const scroll = overlay.querySelector('.preview-viewer-scroll');
+    let zoom = Math.min(1, (scroll.clientWidth - 16) / A4_DESIGN_W);
+    const apply = () => {
+      clone.style.transform = 'scale(' + zoom + ')';
+      stage.style.width = (A4_DESIGN_W * zoom) + 'px';
+      stage.style.height = (clone.offsetHeight * zoom) + 'px';
+      stage.style.margin = '0 auto';
+    };
+    apply();
+    overlay.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => {
+      const act = b.dataset.zoom;
+      if (act === 'close') closePreviewViewer();
+      else if (act === 'fit') { zoom = Math.min(1, (scroll.clientWidth - 16) / A4_DESIGN_W); apply(); }
+      else if (act === 'in') { zoom = Math.min(2.5, zoom * 1.25); apply(); }
+      else if (act === 'out') { zoom = Math.max(0.2, zoom / 1.25); apply(); }
+    }));
+    document.body.style.overflow = 'hidden';
+  }
+  function closePreviewViewer() {
+    const old = document.getElementById('preview-viewer');
+    if (old) old.remove();
+    document.body.style.overflow = '';
+  }
+
   function bindDetailButtons(root) {
     $$('[data-detail]', root).forEach((b) =>
       b.addEventListener('click', () => openDetail(b.dataset.detail)));
@@ -1784,6 +1869,7 @@
         Object.assign({}, Store, {
           templateBySlug: () => t
         }), { forceTemplate: true });
+      requestAnimationFrame(() => fitOnePreview(preview));
     }
     const unknown = L.unknownPlaceholders(t);
     const box = $('#tpl-unknown');
@@ -3207,6 +3293,7 @@
       } catch (e) { toast(e.message, true); }
     }));
     bindIncoming(view);
+    requestAnimationFrame(() => fitPreviews(view));
   }
 
   function applyHash() {

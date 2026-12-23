@@ -118,3 +118,4 @@ supabase/                   Skema database MVP dan penjelasannya
 - Nomor WhatsApp TU per unit diatur Admin TU di menu **Pengaturan Admin**; selama belum diisi, tombol konfirmasi WA menampilkan petunjuk untuk mengaturnya, bukan tautan rusak.
 - Isi pesan WhatsApp memakai bahasa formal; sebutan untuk panitia adalah **Peran**, bukan Jabatan.
 - Konfirmasi resmi tetap dilakukan di aplikasi agar tercatat; WhatsApp hanya sarana pemberitahuan.
+- Pratinjau surat A4 di HP tampil full selebar layar (diskalakan proporsional, tanpa terpotong kanan) dengan tombol Perbesar layar penuh berzoom Pas Layar/−/＋ dan Tutup; ekspor PDF/JPG/cetak tetap A4 penuh.

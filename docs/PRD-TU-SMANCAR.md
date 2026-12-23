@@ -534,3 +534,4 @@ Berdasarkan uji live Admin TU, MVP dilengkapi:
 5. **Draft wizard tidak hilang**: isian Buat Surat tersimpan otomatis di perangkat setiap perubahan, dipisah per pengguna login, dipulihkan di langkah terakhir setelah pindah menu/refresh/tab tertutup, dengan indikator waktu tersimpan dan tombol Mulai Surat Baru. Simpanan otomatis dibersihkan setelah pengajuan atau penyimpanan draft resmi.
 
 Database live memerlukan `supabase/04-pangkat-crud-surat-masuk.sql` (idempoten, berdiri sendiri).
+- Pratinjau surat A4 di HP tampil full selebar layar (diskalakan proporsional, tanpa terpotong kanan) dengan tombol Perbesar layar penuh berzoom Pas Layar/−/＋ dan Tutup; ekspor PDF/JPG/cetak tetap A4 penuh.
