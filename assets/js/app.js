@@ -27,6 +27,14 @@
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
   const isStaff = () => Store.user && ['staff_tu', 'admin_tu'].includes(Store.user.role);
   const isAdmin = () => Store.user && Store.user.role === 'admin_tu';
+  /* TU adalah pembuat surat utama, bukan hanya pemeriksa pengajuan
+   * guru. Role pembuat dicatat di form_data._creator_role agar tetap
+   * terbaca walau Peran diubah, misalnya atas nama panitia. Surat lama
+   * tanpa catatan itu dikenali dari Peran bawaan Staff TU/Admin TU. */
+  const creatorRole = (l) => (l && l.form_data && l.form_data._creator_role)
+    || (l && ['Staff TU', 'Admin TU'].includes(l.applicant_role)
+      ? (l.applicant_role === 'Admin TU' ? 'admin_tu' : 'staff_tu') : null);
+  const creatorIsTU = (l) => ['staff_tu', 'admin_tu'].includes(creatorRole(l));
   const myLetters = () => Store.state.letters.filter((l) => l.created_by === Store.user.id);
   const inboxLetters = () => Store.state.letters
     .filter((l) => l.status !== 'draft')
@@ -154,7 +162,7 @@
           + '<span class="notif-summary"><span class="letter-number">' + esc(n.number)
           + '</span> · ' + esc(n.subject) + '</span>'
           + (isStaff() && n.creator
-            ? '<span class="notif-meta">Pengaju: ' + esc(n.creator)
+            ? '<span class="notif-meta">Pembuat: ' + esc(n.creator)
               + (n.applicantRole ? ' (' + esc(n.applicantRole) + ')' : '') + '</span>' : '')
           + (n.note ? '<span class="notif-note">Catatan TU: ' + esc(n.note) + '</span>' : '')
           + '<span class="notif-time">' + esc(relTime(n.createdAt)) + '</span>'
@@ -162,7 +170,7 @@
         : '<div class="notif-empty"><span class="big">' + bellSVG() + '</span>'
           + '<strong>Belum ada notifikasi</strong>'
           + '<span class="small muted">' + (isStaff()
-            ? 'Pengajuan surat baru dari guru akan muncul di sini.'
+            ? 'Pengajuan surat baru dari guru/panitia atau TU lain akan muncul di sini.'
             : 'Kabar keputusan Staff TU atas surat Anda akan muncul di sini.')
           + '</span></div>')
       + '</div>';
@@ -310,11 +318,14 @@
     const revisiCount = myLetters().filter((l) => l.status === 'perlu_revisi').length;
     const items = [{ route: 'dashboard', label: 'Dashboard', ico: '▦' }];
     if (isStaff()) {
-      items.push({ route: 'inbox', label: 'Inbox Pengajuan', ico: '▤', badge: inboxCount });
+      // TU pembuat utama: Buat Surat dan Surat Saya paling menonjol,
+      // baru Inbox untuk pengajuan guru/panitia dan TU lain.
+      items.push({ route: 'buat', label: 'Buat Surat', ico: '＋' });
       items.push({
         route: 'surat-saya', label: 'Surat Saya', ico: '▧',
         badge: myLetters().filter((l) => ['draft', 'perlu_revisi'].includes(l.status)).length
       });
+      items.push({ route: 'inbox', label: 'Inbox Pengajuan', ico: '▤', badge: inboxCount });
       items.push({
         route: 'surat-masuk', label: 'Surat Masuk', ico: '⇥',
         badge: (Store.state.incoming || []).filter((x) => x.status === 'baru').length
@@ -358,7 +369,7 @@
         + '</button>').join('')
       + '</div>'
       + '<div class="nav-group"><div class="nav-group-title">Aksi Cepat</div>'
-      + '<button class="nav-item" data-nav="buat"><span class="nav-ico">＋</span>Buat Surat</button>'
+      + (isStaff() ? '' : '<button class="nav-item" data-nav="buat"><span class="nav-ico">＋</span>Buat Surat</button>')
       + '<button class="nav-item" data-install-btn><span class="nav-ico">⬇</span>Pasang Aplikasi</button>'
       + '</div>'
       + '<div class="sidebar-foot">'
@@ -502,11 +513,13 @@
     const unit = Store.unitBySlug(l.unit_slug);
     return '<div class="letter-card"><div class="main">'
       + '<div><span class="unit-chip">' + esc(unit ? unit.name.toUpperCase() : l.unit_slug) + '</span> '
-      + badge(l.status) + '</div>'
+      + badge(l.status)
+      + (creatorIsTU(l) ? ' <span class="badge b-tu-creator">Dibuat TU</span>' : '')
+      + '</div>'
       + '<div class="letter-subject">' + esc(l.subject || '(tanpa perihal)') + '</div>'
       + '<div class="letter-number">' + esc(l.number_full || 'Belum bernomor (draft)') + '</div>'
       + '<div class="letter-meta-line">Kepada: ' + esc(l.recipient_name || '-')
-      + ' · Pengaju: ' + esc(l.creator_name)
+      + ' · Pembuat: ' + esc(l.creator_name)
       + (l.applicant_role ? ' (' + esc(l.applicant_role) + ')' : '')
       + '<br>Kegiatan: ' + esc(L.fmtDate(l.event_start)) + ' · ' + esc(l.location || '-') + '</div>'
       + '</div><div class="letter-actions">' + (actions || '') + '</div></div>';
@@ -570,13 +583,13 @@
       const diajukan = letters.filter((l) => l.status === 'diajukan');
       stats = [
         { n: diajukan.length, label: 'Menunggu pemeriksaan TU', cls: 'gold' },
-        { n: letters.filter((l) => l.status === 'perlu_revisi').length, label: 'Perlu revisi guru', cls: '' },
+        { n: letters.filter((l) => l.status === 'perlu_revisi').length, label: 'Perlu revisi pembuat', cls: '' },
         { n: letters.filter((l) => l.status === 'menunggu_tanda_tangan').length, label: 'Menunggu tanda tangan', cls: '' },
         { n: letters.filter((l) => ['terbit', 'terkirim', 'diarsipkan'].includes(l.status)).length, label: 'Surat terbit/diarsipkan', cls: 'green' },
         { n: (Store.state.incoming || []).filter((x) => x.status === 'baru').length, label: 'Surat masuk baru, belum didisposisikan', cls: 'red' },
         { n: mine.filter((l) => l.status === 'draft').length, label: 'Draft surat saya', cls: '' }
       ];
-      focusTitle = 'Pengajuan yang menunggu pemeriksaan';
+      focusTitle = 'Pengajuan yang menunggu pemeriksaan TU';
       focusList = diajukan;
     } else {
       stats = [
@@ -590,8 +603,22 @@
     }
     return '<h1>Dashboard ' + esc(D.ROLES[Store.user.role]) + '</h1>'
       + '<p class="muted">Selamat datang, ' + esc(Store.user.full_name) + '. '
-      + (Store.mode === 'demo' ? 'Anda berada di <strong>Mode Demo</strong> dengan data contoh fiktif.' : '')
+      + (isStaff()
+        ? 'Sebagai TU, Anda adalah <strong>pembuat surat resmi utama</strong> sekolah: buat surat langsung dari sini, kunci nomornya, dan setujui tanpa menunggu pengajuan guru. Guru/panitia juga tetap bisa mengajukan surat untuk Anda periksa.'
+        : 'Buat pengajuan surat dari template resmi; nomor terkunci saat diajukan dan Staff TU memeriksanya.')
+      + (Store.mode === 'demo' ? ' Anda berada di <strong>Mode Demo</strong> dengan data contoh fiktif.' : '')
       + '</p>'
+      + (isStaff()
+        ? '<section class="tu-hero"><div class="tu-hero-text">'
+          + '<h2>Buat Surat Resmi Langsung</h2>'
+          + '<p>TU membuat surat, nomor terkunci, lalu surat dapat disetujui langsung dan siap ditandatangani serta distempel. '
+          + 'Bila perlu diperiksa TU lain, pilih Ajukan untuk Diperiksa.</p></div>'
+          + '<div class="tu-hero-actions">'
+          + '<button class="btn btn-gold btn-hero" data-nav="buat">＋ Buat Surat</button>'
+          + '<button class="btn btn-outline" data-nav="surat-saya">Surat Saya</button>'
+          + '<button class="btn btn-outline" data-nav="inbox">Inbox Pengajuan</button>'
+          + '</div></section>'
+        : '')
       + latestNumberHTML()
       + '<div class="grid grid-stats" style="margin:14px 0 16px">'
       + stats.map((s) => '<div class="stat-card ' + s.cls + '"><div class="stat-num">'
@@ -637,11 +664,13 @@
       unit_slug: 'sekolah', template_slug: 'permohonan-peminjaman',
       classification_code: '005', activity_code: '',
       created_by: Store.user.id, creator_name: Store.user.full_name,
-      creator_phone: Store.user.phone || '', applicant_role: 'Panitia Kegiatan',
+      creator_phone: Store.user.phone || '',
+      applicant_role: isStaff() ? D.ROLES[Store.user.role] : 'Panitia Kegiatan',
       recipient_name: '', subject: '', letter_date: now.toISOString().slice(0, 10),
       event_start: event.toISOString(), event_end: end.toISOString(),
       location: 'SMA Negeri 1 Bancar',
-      form_data: { activity: '', sifat: 'penting' }, participants: [], body_snapshot: null,
+      form_data: { activity: '', sifat: 'penting', _creator_role: Store.user.role },
+      participants: [], body_snapshot: null,
       status: 'draft', series_key: null, sequence_number: null, number_full: null,
       history: [], reviews: [], files: [], cancel_reason: null,
       submitted_at: null, created_at: now.toISOString(), updated_at: now.toISOString()
@@ -665,12 +694,12 @@
     const tpl = Store.templateBySlug(letter.template_slug);
     const subject = String(letter.subject || '').trim();
     if (subject && (!tpl || subject !== tpl.name)) return true;
-    if (letter.applicant_role && letter.applicant_role !== 'Panitia Kegiatan') return true;
+    if (letter.applicant_role && !['Panitia Kegiatan', 'Staff TU', 'Admin TU'].includes(letter.applicant_role)) return true;
     if (letter.location && letter.location !== 'SMA Negeri 1 Bancar') return true;
     if (letter.letter_date && letter.letter_date !== new Date().toISOString().slice(0, 10)) return true;
     const form = letter.form_data || {};
     const hasFormValue = Object.entries(form).some(([key, value]) => {
-      if (key === 'sifat' || key === 'imported') return false;
+      if (key === 'sifat' || key === 'imported' || key === '_creator_role') return false;
       return Array.isArray(value)
         ? value.some((v) => String(v || '').trim())
         : String(value || '').trim();
@@ -851,7 +880,7 @@
     const errors = [];
     if (!l.subject) errors.push('Perihal wajib diisi.');
     if (!l.recipient_name) errors.push('Penerima wajib diisi.');
-    if (!l.applicant_role) errors.push('Peran pengaju wajib diisi, misalnya Panitia P5.');
+    if (!l.applicant_role) errors.push('Peran ' + (isStaff() ? 'pembuat' : 'pengaju') + ' wajib diisi, misalnya ' + (isStaff() ? 'Staff TU atau Panitia P5.' : 'Panitia P5.'));
     if (!l.form_data.activity) errors.push('Nama kegiatan wajib diisi.');
     if (l.unit_slug === 'sekolah' && !l.classification_code) errors.push('Kode klasifikasi wajib dipilih.');
     if (l.unit_slug === 'osis' && !l.activity_code) errors.push('Kode kegiatan wajib diisi, misalnya LDK-OSIS.');
@@ -945,11 +974,12 @@
       const evEnd = l.event_end ? new Date(l.event_end) : ev;
       const pad = (n) => String(n).padStart(2, '0');
       body = '<h2>Isi Surat — ' + esc(t.name || '') + '</h2><div class="form-grid">'
-        + '<label class="field"><span>Nama Pengaju</span><input class="input" value="'
+        + '<label class="field"><span>Nama ' + (isStaff() ? 'Pembuat' : 'Pengaju') + '</span><input class="input" value="'
         + esc(l.creator_name) + '" disabled></label>'
-        + '<label class="field"><span>Peran Pengaju <span class="hint">(bukan jabatan struktural)</span></span>'
+        + '<label class="field"><span>Peran ' + (isStaff() ? 'Pembuat' : 'Pengaju')
+        + ' <span class="hint">(bukan jabatan struktural)</span></span>'
         + '<input class="input" id="f-role" value="' + esc(l.applicant_role)
-        + '" placeholder="Contoh: Panitia P5"></label>'
+        + '" placeholder="Contoh: ' + (isStaff() ? 'Staff TU, atau Panitia P5 bila atas nama panitia' : 'Panitia P5') + '"></label>'
         + '<label class="field"><span>Penerima Surat</span><input class="input" id="f-recipient" value="'
         + esc(l.recipient_name) + '" placeholder="Contoh: Bapak Camat Bancar"></label>'
         + '<label class="field"><span>Perihal</span><input class="input" id="f-subject" value="'
@@ -994,8 +1024,13 @@
           ? '' : '</div><button class="btn btn-outline" data-action="add-participant">＋ Tambah Nama</button>');
     } else {
       body = '<h2>Pratinjau Surat</h2>'
-        + '<p class="muted">Periksa isi surat. Nomor resmi terkunci otomatis saat Anda menekan '
-        + '<strong>Ajukan &amp; Kunci Nomor</strong>.</p>'
+        + (isStaff()
+          ? '<p class="muted">Periksa isi surat, lalu pilih jalurnya. '
+            + '<strong>Kunci Nomor &amp; Setujui Langsung</strong> adalah jalur utama TU: nomor terkunci, '
+            + 'status langsung Disetujui TU, tidak mampir Inbox, dan siap ditandatangani serta distempel. '
+            + '<strong>Ajukan untuk Diperiksa</strong> memasukkan surat ke Inbox bila memang perlu diperiksa TU lain.</p>'
+          : '<p class="muted">Periksa isi surat. Nomor resmi terkunci otomatis saat Anda menekan '
+            + '<strong>Ajukan &amp; Kunci Nomor</strong>, lalu Staff TU memeriksanya.</p>')
         + '<div class="preview-wrap">' + L.previewHTML(l, Store, { forceTemplate: true }) + '</div>'
         + '<div class="toolbar"><span class="muted small">Unduh pratinjau ini:</span>'
         + '<button class="btn btn-blue btn-sm" data-action="export-pdf">Unduh PDF</button>'
@@ -1021,7 +1056,10 @@
       + '<div class="spacer"></div>'
       + (w.step < 4
         ? '<button class="btn btn-gold" data-wizard="next">Lanjut →</button>'
-        : '<button class="btn btn-blue" data-wizard="submit">Ajukan &amp; Kunci Nomor</button>')
+        : isStaff()
+          ? '<button class="btn btn-outline" data-wizard="submit">Ajukan untuk Diperiksa</button>'
+            + '<button class="btn btn-gold" data-wizard="submit-approve">Kunci Nomor &amp; Setujui Langsung</button>'
+          : '<button class="btn btn-blue" data-wizard="submit">Ajukan &amp; Kunci Nomor</button>')
       + '</div>';
   }
 
@@ -1139,14 +1177,27 @@
           ui.route = 'surat-saya';
           location.hash = '#/' + ui.route;
           render();
-        } else if (action === 'submit') {
+        } else if (action === 'submit' || action === 'submit-approve') {
           const errors = validateWizard(true);
           if (errors.length) { toast(errors[0], true); return; }
-          const letter = await withBtnLoading(b, 'Mengajukan dan mengunci nomor…',
-            () => Store.submitLetter(ui.wizard.letter));
-          clearWizardAutosave(letter);
-          toast('Surat diajukan dengan nomor ' + letter.number_full + '.');
-          showSubmittedModal(letter);
+          if (action === 'submit-approve') {
+            const result = await withBtnLoading(b, 'Mengunci nomor dan menyetujui…',
+              () => Store.submitAndApproveLetter(ui.wizard.letter));
+            clearWizardAutosave(result.letter);
+            if (result.approved) {
+              toast('Surat disetujui langsung dengan nomor ' + result.letter.number_full + '.');
+              showApprovedDirectModal(result.letter);
+            } else {
+              toast('Nomor terkunci, tetapi persetujuan langsung gagal.', true);
+              showApproveFailedModal(result.letter, result.error);
+            }
+          } else {
+            const letter = await withBtnLoading(b, 'Mengajukan dan mengunci nomor…',
+              () => Store.submitLetter(ui.wizard.letter));
+            clearWizardAutosave(letter);
+            toast('Surat diajukan dengan nomor ' + letter.number_full + '.');
+            showSubmittedModal(letter);
+          }
         }
       } catch (e) {
         toast(e.message, true);
@@ -1161,6 +1212,19 @@
     return link;
   }
   function showSubmittedModal(letter) {
+    if (isStaff()) {
+      modal({
+        title: 'Nomor Surat Terkunci',
+        body: '<p>Surat buatan TU ini sudah masuk <strong>Inbox Pengajuan</strong> untuk diperiksa TU lain, '
+          + 'dengan nomor resmi berikut. Nomor ini tidak akan dipakai surat lain, termasuk bila surat direvisi.</p>'
+          + '<div class="number-big">' + esc(letter.number_full) + '</div>',
+        actions: [
+          { label: 'Lihat Detail Surat', className: 'btn-gold', onClick: () => openDetail(letter.id) },
+          { label: 'Kembali ke Dashboard', className: 'btn-outline', onClick: () => navigate('dashboard') }
+        ]
+      });
+      return;
+    }
     const link = waButtonToTU(letter);
     modal({
       title: 'Nomor Surat Terkunci',
@@ -1181,6 +1245,32 @@
     });
   }
 
+  function showApprovedDirectModal(letter) {
+    modal({
+      title: 'Surat Disetujui Langsung',
+      body: '<p>Surat buatan TU ini sudah bernomor resmi dan berstatus <strong>Disetujui TU</strong>, '
+        + 'tanpa mampir Inbox. Tanda tangan dan stempel tampil resmi; surat siap dicetak, diunduh PDF/JPG, '
+        + 'lalu ditandai menunggu tanda tangan dari halaman detail.</p>'
+        + '<div class="number-big">' + esc(letter.number_full) + '</div>',
+      actions: [
+        { label: 'Lihat Detail Surat', className: 'btn-gold', onClick: () => openDetail(letter.id) },
+        { label: 'Kembali ke Dashboard', className: 'btn-outline', onClick: () => navigate('dashboard') }
+      ]
+    });
+  }
+  function showApproveFailedModal(letter, error) {
+    modal({
+      title: 'Nomor Terkunci, Persetujuan Gagal',
+      body: '<p>Nomor resmi <strong>' + esc(letter.number_full || '') + '</strong> sudah terkunci dan tidak dobel, '
+        + 'tetapi langkah persetujuan langsung gagal' + (error ? ': ' + esc(error) : '') + '. '
+        + 'Surat tetap berstatus <strong>Diajukan</strong> di Inbox Pengajuan; setujui dari halaman detail surat.</p>',
+      actions: [
+        { label: 'Lihat Detail Surat', className: 'btn-gold', onClick: () => openDetail(letter.id) },
+        { label: 'Buka Inbox', className: 'btn-outline', onClick: () => navigate('inbox') }
+      ]
+    });
+  }
+
   /* ---------- surat saya & inbox ---------- */
   function statusFilter(current, options, attr) {
     return '<select class="input filter-select" data-filter="' + attr + '">'
@@ -1191,7 +1281,11 @@
   function viewMyLetters() {
     const f = ui.filters.myStatus;
     const list = myLetters().filter((l) => !f || l.status === f);
-    return '<h1>Surat Saya</h1><p class="muted">Draft, pengajuan, revisi, dan arsip surat yang Anda buat.</p>'
+    return '<h1>Surat Saya</h1><p class="muted">'
+      + (isStaff()
+        ? 'Draft, surat yang Anda buat dan setujui langsung, pengajuan untuk diperiksa TU lain, revisi, dan arsip Anda.'
+        : 'Draft, pengajuan, revisi, dan arsip surat yang Anda buat.')
+      + '</p>'
       + '<div class="toolbar">'
       + statusFilter(f, [['', 'Semua status']].concat(
         Object.entries(D.STATUS).map(([v, label]) => [v, label])), 'myStatus')
@@ -1210,7 +1304,7 @@
   function viewInbox() {
     const f = ui.filters.inboxStatus;
     const list = inboxLetters().filter((l) => !f || l.status === f);
-    return '<h1>Inbox Pengajuan</h1><p class="muted">Periksa pengajuan guru, minta revisi bila perlu, lalu setujui untuk dicetak dan ditandatangani.</p>'
+    return '<h1>Inbox Pengajuan</h1><p class="muted">Periksa pengajuan guru/panitia dan surat TU yang diajukan untuk diperiksa, minta revisi bila perlu, lalu setujui untuk dicetak dan ditandatangani. Surat TU yang disetujui langsung tidak masuk antrean ini.</p>'
       + '<div class="toolbar">'
       + statusFilter(f, [['', 'Semua status'], ['diajukan', 'Baru Diajukan'],
         ['perlu_revisi', 'Perlu Revisi'], ['disetujui_tu', 'Disetujui TU'],
@@ -1228,7 +1322,7 @@
       ? Store.state.agenda : Store.syncAgendaFromLetters();
     return source.map((r) => Object.assign({}, r, {
       unit_name: r.unit_name || (Store.unitBySlug(r.unit_slug) || {}).name || r.unit_slug || '',
-      creator_name: r.creator_name || 'Pengaju'
+      creator_name: r.creator_name || 'Pembuat'
     }));
   }
   function agendaRows() {
@@ -1261,7 +1355,7 @@
         + imp.rows.length + ' baris terbaca: ' + siap + ' siap diimpor, '
         + dup + ' duplikat dilewati, ' + bad + ' bermasalah.</p>'
         + '<div class="table-scroll"><table class="data"><thead><tr><th>Baris</th><th>Nomor Surat</th>'
-        + '<th>Tanggal</th><th>Unit</th><th>Perihal</th><th>Penerima</th><th>Pengaju</th><th>Status</th><th>Keterangan</th></tr></thead><tbody>'
+        + '<th>Tanggal</th><th>Unit</th><th>Perihal</th><th>Penerima</th><th>Pembuat</th><th>Status</th><th>Keterangan</th></tr></thead><tbody>'
         + imp.rows.map((r) =>
           '<tr' + (r.import_state !== 'siap' ? ' class="row-batal"' : '') + '>'
           + '<td>' + r.row_number + '</td><td><span class="letter-number">' + esc(r.number_full || '-') + '</span></td>'
@@ -1277,7 +1371,7 @@
     return '<div class="card import-card"><h2 style="margin-top:0">Impor Agenda Surat Keluar Lama</h2>'
       + '<p class="muted">TU yang sudah punya daftar surat keluar di Excel dapat memasukkannya ke sini '
       + 'agar riwayatnya terisi dan nomor berikutnya tidak bentrok. Unduh templatenya, isi atau sesuaikan '
-      + 'kolom file lama (Nomor Surat, Tanggal Surat, Unit, Perihal, Penerima, Pengaju, Status), '
+      + 'kolom file lama (Nomor Surat, Tanggal Surat, Unit, Perihal, Penerima, Pembuat/Pengaju, Status), '
       + 'lalu unggah file .xlsx atau .csv. Nomor persis seperti di Excel, termasuk nomor sisipan desimal; '
       + 'nomor yang sudah ada dilewati.</p>'
       + '<div class="toolbar">'
@@ -1299,7 +1393,7 @@
       + 'draft yang belum diajukan belum masuk daftar ini. Nomor batal tetap tercatat dan tidak dipakai ulang.</p>'
       + importAgendaHTML()
       + '<div class="toolbar">'
-      + '<input class="input search-box" data-filter="agendaSearch" placeholder="Cari nomor, perihal, penerima, pengaju…" value="' + esc(f.agendaSearch) + '">'
+      + '<input class="input search-box" data-filter="agendaSearch" placeholder="Cari nomor, perihal, penerima, pembuat…" value="' + esc(f.agendaSearch) + '">'
       + statusFilter(f.agendaYear, [['', 'Semua tahun']].concat(years.map((y) => [y, y])), 'agendaYear')
       + statusFilter(f.agendaUnit, [['', 'Semua unit']].concat(
         Store.state.units.map((u) => [u.slug, u.name])), 'agendaUnit')
@@ -1309,7 +1403,7 @@
       + '</div>'
       + (rows.length
         ? '<div class="table-scroll"><table class="data"><thead><tr><th>Nomor Surat</th><th>Tanggal</th><th>Unit</th><th>Perihal</th>'
-          + '<th>Penerima</th><th>Pengaju</th><th>Status</th><th></th></tr></thead><tbody>'
+          + '<th>Penerima</th><th>Pembuat</th><th>Status</th><th></th></tr></thead><tbody>'
           + rows.map((l) =>
             '<tr' + (l.status === 'batal' ? ' class="row-batal"' : '') + '>'
             + '<td><span class="letter-number">' + esc(l.number_full) + '</span></td>'
@@ -1334,7 +1428,7 @@
   }
   function exportAgenda() {
     const rows = agendaRows();
-    const head = ['Nomor Surat', 'Tanggal Surat', 'Unit', 'Perihal', 'Penerima', 'Pengaju', 'Status'];
+    const head = ['Nomor Surat', 'Tanggal Surat', 'Unit', 'Perihal', 'Penerima', 'Pembuat', 'Status'];
     const csv = [head].concat(rows.map((l) => [
       l.number_full, l.letter_date, l.unit_name,
       l.subject, l.recipient_name, l.creator_name, D.STATUS[l.status] || l.status
@@ -1836,13 +1930,14 @@
     if (isStaff() && ['diajukan', 'perlu_revisi', 'disetujui_tu', 'menunggu_tanda_tangan'].includes(l.status)) {
       actions += '<button class="btn btn-danger" data-transition="batal">Batalkan Nomor</button>';
     }
-    if (mine && l.status === 'diajukan') {
+    if (mine && !isStaff() && l.status === 'diajukan') {
       actions += '<button class="btn btn-wa" data-wa="tu">Kirim Konfirmasi ke WA TU</button>';
     }
     if (mine && l.status === 'draft') {
       actions += '<button class="btn btn-danger" data-delete-draft="' + l.id + '">Hapus Draft</button>';
     }
-    if (isStaff() && ['perlu_revisi', 'disetujui_tu', 'batal', 'terbit'].includes(l.status)) {
+    if (isStaff() && !mine && !creatorIsTU(l)
+      && ['perlu_revisi', 'disetujui_tu', 'batal', 'terbit'].includes(l.status)) {
       actions += '<button class="btn btn-wa" data-wa="guru">Kabari Guru via WA</button>';
     }
     actions += '<button class="btn btn-blue" data-action="export-pdf">Unduh PDF</button>'
@@ -1858,9 +1953,11 @@
     return '<button class="btn btn-outline btn-sm" data-action="back">← Kembali</button>'
       + '<h1 style="margin-top:12px">' + esc(l.subject || '(tanpa perihal)') + '</h1>'
       + '<p><span class="unit-chip">' + esc(unit ? unit.name.toUpperCase() : '') + '</span> '
-      + badge(l.status) + ' <span class="letter-number">' + esc(l.number_full || 'Belum bernomor') + '</span></p>'
+      + badge(l.status)
+      + (creatorIsTU(l) ? ' <span class="badge b-tu-creator">Dibuat TU</span>' : '')
+      + ' <span class="letter-number">' + esc(l.number_full || 'Belum bernomor') + '</span></p>'
       + (l.status === 'perlu_revisi' && lastReview
-        ? '<div class="review-note"><strong>Catatan revisi Staff TU:</strong><br>'
+        ? '<div class="review-note"><strong>Catatan revisi TU:</strong><br>'
           + esc(lastReview.note || '-') + '</div>' : '')
       + (l.status === 'batal'
         ? '<div class="review-note"><strong>Nomor dibatalkan.</strong> Alasan: '
@@ -1871,7 +1968,7 @@
       + '<div class="card"><h2>Tindakan</h2><div class="grid" style="gap:10px">' + actions + '</div></div>'
       + '<div class="card"><h2>Keterangan</h2><dl class="kv">'
       + '<dt>Template</dt><dd>' + esc(template.name || l.template_slug) + '</dd>'
-      + '<dt>Pengaju</dt><dd>' + esc(l.creator_name) + '</dd>'
+      + '<dt>Pembuat</dt><dd>' + esc(l.creator_name) + (creatorIsTU(l) ? ' (TU)' : '') + '</dd>'
       + '<dt>Peran</dt><dd>' + esc(l.applicant_role || '-') + '</dd>'
       + '<dt>Penerima</dt><dd>' + esc(l.recipient_name || '-') + '</dd>'
       + '<dt>Tanggal Surat</dt><dd>' + esc(L.fmtDate(l.letter_date)) + '</dd>'
@@ -1893,7 +1990,7 @@
   async function doTransition(letter, newStatus, btn) {
     let note = '';
     if (newStatus === 'perlu_revisi') {
-      note = await askNote('Minta Revisi', 'Catatan revisi untuk guru (wajib)');
+      note = await askNote('Minta Revisi', 'Catatan revisi untuk pembuat surat (wajib)');
       if (note === null) return;
       if (!note) { toast('Catatan revisi wajib diisi.', true); return; }
     }
@@ -1908,15 +2005,16 @@
         () => Store.transitionLetter(letter, newStatus, note));
       render();
       toast('Status surat menjadi ' + D.STATUS[newStatus] + '.');
-      if (['perlu_revisi', 'disetujui_tu', 'batal'].includes(newStatus)) {
+      if (['perlu_revisi', 'disetujui_tu', 'batal'].includes(newStatus)
+        && updated.created_by !== Store.user.id && !creatorIsTU(updated)) {
         const link = L.waLink(updated.creator_phone, L.waTextToGuru(updated, Store, note));
         modal({
           title: 'Kabari Guru?',
           body: '<p>Status surat <strong>' + esc(updated.number_full || '') + '</strong> kini '
             + '<strong>' + esc(D.STATUS[newStatus]) + '</strong>.'
             + (link
-              ? ' Kirim kabar ke WhatsApp guru pengaju dengan pesan formal yang sudah terisi otomatis.'
-              : ' Nomor WhatsApp guru pengaju belum tercatat di profilnya.')
+              ? ' Kirim kabar ke WhatsApp guru pembuat dengan pesan formal yang sudah terisi otomatis.'
+              : ' Nomor WhatsApp guru pembuat belum tercatat di profilnya.')
             + '</p>',
           actions: [
             ...(link ? [{
@@ -1980,7 +2078,7 @@
         const link = L.waLink(l.creator_phone,
           L.waTextToGuru(l, Store, lastReview ? lastReview.note : ''));
         if (!link) {
-          toast('Nomor WhatsApp guru pengaju belum tercatat di profilnya.', true);
+          toast('Nomor WhatsApp guru pembuat belum tercatat di profilnya.', true);
           return;
         }
         window.open(link, '_blank');
@@ -2015,6 +2113,10 @@
       copy.created_by = Store.user.id;
       copy.creator_name = Store.user.full_name;
       copy.creator_phone = Store.user.phone || '';
+      copy.form_data = Object.assign({}, copy.form_data, { _creator_role: Store.user.role });
+      if (isStaff() && ['Panitia Kegiatan'].includes(copy.applicant_role)) {
+        copy.applicant_role = D.ROLES[Store.user.role];
+      }
       startWizard(copy);
       toast('Surat diduplikat menjadi draft baru tanpa nomor.');
     });

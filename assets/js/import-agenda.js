@@ -4,7 +4,7 @@
 (function () {
   'use strict';
 
-  const HEADERS = ['Nomor Surat', 'Tanggal Surat', 'Unit', 'Perihal', 'Penerima', 'Pengaju', 'Status'];
+  const HEADERS = ['Nomor Surat', 'Tanggal Surat', 'Unit', 'Perihal', 'Penerima', 'Pembuat', 'Status'];
   const EXAMPLES = [
     ['400.3.8/336/101.6.22.6/2026', '2026-06-11', 'Sekolah', 'Pemberitahuan Rapat Dinas', 'Dewan Guru dan Staf TAS', 'Staff TU', 'Diarsipkan'],
     ['005/137/101.6.22.6/2026', '2026-04-20', 'Sekolah', 'Undangan Kegiatan', 'Wali Kelas', 'Panitia Kegiatan', 'Terbit']

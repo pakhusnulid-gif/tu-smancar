@@ -1,12 +1,13 @@
 # TU SMANCAR — Aplikasi Surat-Menyurat SMA Negeri 1 Bancar
 
-Aplikasi web pengajuan dan administrasi surat untuk **SMA Negeri 1 Bancar** dengan role **Guru/Panitia**, **Staff TU**, dan **Admin TU**. Guru yang menjadi panitia kegiatan membuat surat sendiri lewat template resmi, mengajukan, dan langsung memperoleh nomor surat yang terkunci sistem. Staff TU memeriksa, meminta revisi bila perlu, menyetujui, dan mengarsipkan surat final.
+Aplikasi web pembuatan dan administrasi surat untuk **SMA Negeri 1 Bancar** dengan role **Staff TU**, **Admin TU**, dan **Guru/Panitia**. **TU adalah pembuat surat resmi utama**: Staff TU/Admin TU membuat surat langsung dari template resmi, mengunci nomornya, dan dapat menyetujuinya langsung tanpa mampir inbox. Guru yang menjadi panitia kegiatan juga dapat membuat dan mengajukan surat untuk diperiksa TU. TU memeriksa pengajuan, meminta revisi bila perlu, menyetujui, dan mengarsipkan surat final.
 
 > Identitas visual aplikasi mengikuti logo resmi sekolah: biru laut/globe, krem perisai, kuning emas, merah hemat untuk status batal.
 
 ## Fitur utama
 
 - Dashboard per role (Guru/Panitia, Staff TU, Admin TU) dengan panel **Nomor Surat Terakhir** (nomor, tanggal, unit, status, perihal surat keluar bernomor paling baru dari sumber yang sama dengan daftar Surat Keluar, termasuk hasil impor agenda; keadaan kosong dijelaskan bila belum ada nomor tercatat) dan tombol ke Surat Keluar. Di HP kartu statistik dashboard tampil grid 2 kolom hemat ruang
+- **TU pembuat surat utama**: dashboard Staff TU/Admin TU menonjolkan tombol besar **Buat Surat**; di pratinjau wizard TU memilih **Simpan Draft**, **Ajukan untuk Diperiksa** (masuk Inbox untuk TU lain), atau **Kunci Nomor & Setujui Langsung** (jalur utama: nomor terkunci, status langsung Disetujui TU, tanda tangan/stempel tampil resmi, tanpa WA konfirmasi ke TU sendiri). Riwayat status mencatat surat dibuat dan disetujui oleh TU yang sama. Guru tetap hanya Simpan Draft dan Ajukan & Kunci Nomor. Surat buatan TU ditandai label **Dibuat TU** di daftar, inbox, dan detail; label formulir TU memakai Nama/Peran Pembuat dengan peran bawaan Staff TU/Admin TU yang tetap dapat diubah
 - Wizard Buat Surat 4 langkah: Jenis Surat → Isi Surat → Lampiran → Pratinjau A4 berkop
 - Unit penerbit Sekolah, DWP, dan OSIS dengan kop, pola nomor, dan penandatangan masing-masing
 - 12 template awal: peminjaman alat/tempat, dispensasi, undangan, surat tugas, keterangan guru aktif, keterangan kelakuan baik, rekomendasi lomba, pernyataan anggota DWP, ucapan terima kasih, permohonan pemateri, pemberitahuan kegiatan internal (kode 400.3.8, dari contoh surat TU 2026), dan surat umum terstruktur
@@ -14,9 +15,9 @@ Aplikasi web pengajuan dan administrasi surat untuk **SMA Negeri 1 Bancar** deng
 - Menu **Surat Saya** tampil untuk semua role (Guru, Staff TU, Admin TU): draft, pengajuan, revisi, dan arsip surat buatan sendiri, dengan tombol lanjutkan dan hapus draft
 - Penomoran terkunci saat pengajuan: Sekolah `kode/nomor/101.6.22.6/tahun`, DWP `nomor/DWP.SMAN1BANCAR/tahun`, OSIS `nomor/kegiatan/OSIS.SMAN1BANCAR/bulan Romawi/tahun`
 - Alur status: Draft → Diajukan → Perlu Revisi (nomor tetap sama) → Disetujui TU → Menunggu Tanda Tangan → Terbit → Terkirim → Diarsipkan; Batal wajib alasan dan nomor tidak dipakai ulang
-- Inbox Staff TU, Detail Surat dengan riwayat status dan catatan revisi, menu **Surat Keluar** berupa tabel riwayat buku agenda untuk Guru/Staff TU/Admin TU (nomor, tanggal, unit, perihal, penerima, pengaju, status) dengan pencarian, filter tahun/unit/status, dan ekspor CSV untuk Excel. Guru melihat metadata riwayat seluruh sekolah, bukan isi surat orang lain
+- Inbox Staff TU, Detail Surat dengan riwayat status dan catatan revisi, menu **Surat Keluar** berupa tabel riwayat buku agenda untuk Guru/Staff TU/Admin TU (nomor, tanggal, unit, perihal, penerima, pembuat, status) dengan pencarian, filter tahun/unit/status, dan ekspor CSV untuk Excel. Guru melihat metadata riwayat seluruh sekolah, bukan isi surat orang lain
 - Lonceng notifikasi di header dengan badge jumlah belum dibaca: Staff TU/Admin TU menerima pemberitahuan pengajuan baru dan pengajuan ulang setelah revisi; guru menerima kabar suratnya diminta revisi, disetujui, menunggu tanda tangan, terbit, atau dibatalkan. Klik notifikasi membuka Detail Surat terkait; ada tombol Tandai semua dibaca. Notifikasi diturunkan dari riwayat status surat, tanpa tabel tambahan
-- Tombol konfirmasi WhatsApp dengan teks formal terisi otomatis (prefilled): guru mengirim konfirmasi ke WA TU setelah mengajukan, Staff TU mengabari guru setelah memutuskan. Tanpa WhatsApp Business Platform dan tanpa gateway berbayar
+- Tombol konfirmasi WhatsApp dengan teks formal terisi otomatis (prefilled): guru mengirim konfirmasi ke WA TU setelah mengajukan, Staff TU mengabari guru setelah memutuskan; surat buatan TU sendiri tidak memakai tombol WA ke TU sendiri. Tanpa WhatsApp Business Platform dan tanpa gateway berbayar
 - Tanda tangan penandatangan dan stempel unit dapat diunggah Admin TU di Pengaturan Admin. Paling bagus PNG transparan; foto/scan di kertas putih (JPG biasa) juga bisa karena aplikasi menghapus latar putihnya menjadi transparan secara otomatis, dengan pratinjau sebelum/sesudah dan pengatur kekuatan. Lebar gambar di surat dapat diatur, stempel menimpa sebagian tanda tangan seperti praktik surat resmi. Gambar tampil resmi sejak surat disetujui TU; sebelumnya tampil pudar berlabel pratinjau
 - Ekspor surat langsung sebagai PDF dan JPG A4 (sekitar 192 dpi) dari Detail Surat dan pratinjau wizard, selain Cetak dan unduh DOCX
 - Menu **Surat Masuk** untuk Staff TU/Admin TU: catat surat diterima dengan nomor agenda otomatis per tahun, pengirim, nomor asal, sifat, tujuan, disposisi, status (baru/didisposisikan/selesai/diarsipkan), unggah scan PDF/JPG/PNG, lihat/unduh scan, dan cetak lembar disposisi. Dashboard TU menampilkan surat masuk baru yang belum didisposisikan
@@ -41,7 +42,7 @@ Aplikasi web pengajuan dan administrasi surat untuk **SMA Negeri 1 Bancar** deng
 
 Aplikasi terhubung ke project Supabase sekolah melalui `assets/js/config.js`. Publishable key di file tersebut adalah kunci publik aplikasi web; jangan pernah menulis `service_role` key atau secret apa pun di file itu karena file tersebut terkirim ke browser setiap pengguna. Keamanan data dijaga Row Level Security di database.
 
-Pada mode ini pengguna login dengan email/kata sandi Supabase Auth, role dibaca dari tabel `tu_profiles`, pengajuan memakai RPC `tu_submit_letter` (penguncian nomor atomik), perubahan status memakai RPC `tu_transition_letter`, dan scan final diunggah ke bucket privat `surat-smancar`.
+Pada mode ini pengguna login dengan email/kata sandi Supabase Auth, role dibaca dari tabel `tu_profiles`, pengajuan memakai RPC `tu_submit_letter` (penguncian nomor atomik), perubahan status memakai RPC `tu_transition_letter`; jalur Kunci Nomor & Setujui Langsung TU memakai kedua RPC itu berurutan sehingga tidak perlu SQL tambahan, dan bila persetujuan gagal surat tetap diajukan bernomor tanpa nomor dobel, dan scan final diunggah ke bucket privat `surat-smancar`.
 
 ### 2. Mode Demo (cadangan)
 

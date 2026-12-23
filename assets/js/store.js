@@ -258,7 +258,7 @@
         template_slug: templateSlugById[l.template_id] || 'surat-umum',
         classification_code: codeById[l.classification_code_id] || '',
         activity_code: l.activity_code || '', created_by: l.created_by,
-        creator_name: l.creator_name || (l.created_by === userId ? this.user.full_name : 'Pengaju'),
+        creator_name: l.creator_name || (l.created_by === userId ? this.user.full_name : 'Pembuat'),
         creator_phone: l.created_by === userId ? (this.user.phone || '') : '',
         applicant_role: l.applicant_role || '', recipient_name: l.recipient_name || '',
         subject: l.subject || '', letter_date: l.letter_date,
@@ -284,7 +284,7 @@
         });
         this.state.agenda = (agenda || []).map((r) => Object.assign({}, r, {
           unit_name: r.unit_name || (this.unitBySlug(r.unit_slug) || {}).name || r.unit_slug,
-          creator_name: r.creator_name || 'Pengaju'
+          creator_name: r.creator_name || 'Pembuat'
         }));
       } catch (e) {
         this.syncAgendaFromLetters();
@@ -553,6 +553,26 @@
       return letter;
     },
 
+    /* Jalur utama TU sebagai pembuat surat: kunci nomor lalu setujui
+     * langsung memakai RPC yang sudah ada berurutan, tanpa SQL baru.
+     * tu_submit_letter mengunci nomor (status diajukan), lalu
+     * tu_transition_letter menyetujui (disetujui_tu) oleh TU yang sama;
+     * riwayat status mencatat kedua langkah apa adanya. Bila langkah
+     * kedua gagal, surat tetap diajukan bernomor (tidak dobel nomor)
+     * dan kegagalannya dilaporkan jujur ke pemanggil. */
+    async submitAndApproveLetter(letter) {
+      const submitted = await this.submitLetter(letter);
+      try {
+        const approved = await this.transitionLetter(submitted, 'disetujui_tu',
+          'Dibuat dan disetujui langsung oleh ' + this.user.full_name
+          + ' (' + (D.ROLES[this.user.role] || this.user.role) + ') sebagai pembuat surat TU.');
+        return { letter: approved, approved: true, error: null };
+      } catch (e) {
+        return { letter: this.letterById(submitted.id) || submitted,
+          approved: false, error: e.message };
+      }
+    },
+
     async transitionLetter(letter, newStatus, note) {
       if (this.mode === 'supabase') {
         await this.sbFetch('/rest/v1/rpc/tu_transition_letter', {
@@ -678,7 +698,7 @@
           classification_code: r.classification_code || '',
           activity_code: r.activity_code || '',
           created_by: this.user.id,
-          creator_name: r.creator_name || 'Pengaju',
+          creator_name: r.creator_name || 'Pembuat',
           creator_phone: '', applicant_role: '',
           recipient_name: r.recipient_name || '', subject: r.subject || '',
           letter_date: r.letter_date,

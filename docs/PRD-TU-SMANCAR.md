@@ -39,10 +39,11 @@ Keputusan berikut dipakai sebagai bawaan MVP dan masih dapat diubah setelah diba
 
 | Hal | Keputusan bawaan |
 |---|---|
-| Role utama | Guru/Panitia dan Staff TU |
+| Role utama | Staff TU/Admin TU sebagai **pembuat surat utama**; Guru/Panitia juga dapat mengajukan surat |
 | Role pengelola | Admin TU sebagai tingkat akses tertinggi dari Staff TU |
 | Unit penerbit MVP | Sekolah, DWP, dan OSIS |
-| Pemberian nomor | Nomor dikunci saat guru menekan **Ajukan**, bukan saat draft dibuat |
+| Pemberian nomor | Nomor dikunci saat pembuat mengajukan/menyetujui langsung, bukan saat draft dibuat |
+| Jalur TU | TU memilih **Ajukan untuk Diperiksa** (masuk Inbox) atau **Kunci Nomor & Setujui Langsung** (status langsung Disetujui TU, tanpa Inbox dan tanpa WA ke TU sendiri); guru tidak dapat menyetujui suratnya sendiri |
 | Revisi | Nomor tetap sama selama surat direvisi |
 | Pembatalan | Nomor ditandai **Batal**, tidak dipakai ulang, wajib ada alasan |
 | Penandatangan MVP | Kepala Sekolah, Ketua DWP, Pembina OSIS, dan Ketua OSIS dicatat sebagai data penandatangan; belum wajib login |
@@ -58,7 +59,7 @@ Alasan teknologi: banyak guru dapat mengajukan surat pada waktu yang sama. Pengu
 
 ### 4.1 Guru/Panitia
 
-Guru adalah pembuat dan pengaju surat untuk kegiatan yang menjadi tanggung jawabnya.
+Guru adalah pembuat dan pengaju surat untuk kegiatan yang menjadi tanggung jawabnya. Guru bukan satu-satunya pembuat surat: TU adalah pembuat utama (lihat 4.2).
 
 Hak akses:
 
@@ -80,10 +81,13 @@ Batasan:
 
 ### 4.2 Staff TU
 
-Staff TU adalah pemeriksa dan pengelola administrasi surat.
+Staff TU adalah **pembuat surat resmi utama** sekaligus pemeriksa dan pengelola administrasi surat. TU tidak harus menunggu pengajuan guru untuk membuat surat.
 
 Hak akses:
 
+- Membuat surat resmi langsung dari template, dengan Nama Pembuat terisi profil TU dan Peran bawaan Staff TU yang dapat diubah (misalnya atas nama panitia).
+- Di pratinjau memilih Simpan Draft, Ajukan untuk Diperiksa (masuk Inbox untuk TU lain), atau Kunci Nomor & Setujui Langsung (nomor terkunci, status langsung Disetujui TU, siap ditandatangani/distempel, tanpa WA konfirmasi ke TU sendiri). Riwayat status mencatat pembuatan dan persetujuan oleh TU yang sama secara jujur.
+- Surat buatan TU ditandai label Dibuat TU; statistik menunggu pemeriksaan tidak menghitung surat yang disetujui langsung.
 - Melihat inbox seluruh pengajuan.
 - Memeriksa isi, penerima, tanggal kegiatan, lampiran, dan penandatangan.
 - Mengembalikan surat untuk revisi dengan catatan.
@@ -91,12 +95,12 @@ Hak akses:
 - Mencatat surat sudah ditandatangani, terkirim, dan diarsipkan.
 - Mengunggah scan surat final bertanda tangan dan berstempel.
 - Mengelola buku agenda surat keluar dan surat masuk.
-- Mencari arsip berdasarkan nomor, perihal, penerima, pengaju, unit, dan tanggal.
+- Mencari arsip berdasarkan nomor, perihal, penerima, pembuat, unit, dan tanggal.
 - Membatalkan nomor dengan alasan yang tercatat.
 
 ### 4.3 Admin TU
 
-Admin TU adalah Staff TU dengan hak pengaturan.
+Admin TU adalah Staff TU dengan hak pengaturan, termasuk jalur membuat dan menyetujui langsung yang sama dengan Peran bawaan Admin TU.
 
 Hak akses tambahan:
 
@@ -165,9 +169,9 @@ Terbit / Terkirim / Diarsipkan
 ## 7. Aturan Penomoran
 
 1. Draft tidak mengambil nomor.
-2. Saat guru menekan **Ajukan**, sistem mengambil nomor berikutnya dan menguncinya untuk surat tersebut.
+2. Saat pembuat menekan **Ajukan** (guru) atau **Kunci Nomor & Setujui Langsung** (TU), sistem mengambil nomor berikutnya dan menguncinya untuk surat tersebut.
 3. Nomor dihitung berdasarkan unit penerbit, kode klasifikasi/kegiatan, dan tahun sesuai pola unit.
-4. Dua guru yang mengajukan pada saat bersamaan harus menerima nomor berbeda.
+4. Dua pembuat yang mengajukan pada saat bersamaan harus menerima nomor berbeda.
 5. Revisi tidak mengganti nomor.
 6. Surat batal tetap tampil di buku agenda dengan status Batal dan alasan pembatalan.
 7. Nomor batal tidak boleh diberikan kepada surat lain.
