@@ -261,7 +261,7 @@ TU SMANCAR
 │   ├── Disetujui
 │   └── Menunggu Tanda Tangan
 ├── Surat Keluar
-│   ├── Buku Agenda
+│   ├── Daftar Surat Keluar (buku agenda)
 │   ├── Nomor Batal
 │   └── Ekspor Agenda
 ├── Surat Masuk
@@ -332,9 +332,11 @@ Satu halaman untuk melihat seluruh riwayat surat:
 
 Daftar pengajuan diurutkan berdasarkan kedekatan tanggal kegiatan dan waktu pengajuan. Staff TU dapat membuka pratinjau, memberi catatan revisi, menyetujui, atau membatalkan dengan alasan.
 
-### 10.5 Buku Agenda
+### 10.5 Daftar Surat Keluar (Buku Agenda)
 
-Menampilkan seluruh nomor yang pernah dikunci, termasuk nomor batal. Buku agenda dapat difilter per unit, kode, bulan, dan tahun, lalu diekspor ke Excel.
+Menu **Surat Keluar** menampilkan tabel riwayat seluruh nomor yang pernah dikunci, termasuk nomor batal: nomor surat, tanggal, unit, perihal, penerima, pengaju, dan status. Menu ini tampil untuk Guru, Staff TU, dan Admin TU dengan pencarian serta filter tahun/unit/status, lalu dapat diekspor ke CSV/Excel. Guru melihat metadata riwayat seluruh sekolah, bukan isi surat orang lain. Daftar terisi otomatis setiap surat diajukan dan mendapat nomor; draft belum masuk daftar ini, dan keadaan kosong menjelaskannya dengan bahasa sederhana.
+
+Admin TU dapat mengimpor agenda surat keluar lama dari file Excel (.xlsx) atau CSV TU: tersedia template unduhan berkolom Nomor Surat, Tanggal Surat, Unit, Perihal, Penerima, Pengaju, Status; unggahan menampilkan pratinjau baris siap/duplikat/bermasalah dengan pemetaan kolom otomatis; nomor persis seperti di Excel termasuk sisipan desimal; duplikat dilewati dan dilaporkan; penghitung nomor berikutnya diperbarui mengikuti nomor urut tertinggi hasil impor per unit/kode/tahun.
 
 ### 10.6 Arsip
 

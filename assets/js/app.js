@@ -12,11 +12,12 @@
     detailId: null,
     wizard: null,
     filters: {
-      agendaUnit: '', agendaStatus: '', agendaSearch: '', myStatus: '',
+      agendaUnit: '', agendaStatus: '', agendaSearch: '', agendaYear: '', myStatus: '',
       inboxStatus: 'diajukan',
       incomingSearch: '', incomingMonth: '', incomingStatus: '', incomingSifat: ''
     },
     incomingDetailId: null,
+    importAgenda: null,
     templateDraft: null,
     drawerOpen: false,
     notifOpen: false
@@ -318,10 +319,10 @@
         route: 'surat-masuk', label: 'Surat Masuk', ico: '⇥',
         badge: (Store.state.incoming || []).filter((x) => x.status === 'baru').length
       });
-      items.push({ route: 'agenda', label: 'Buku Agenda', ico: '☰' });
+      items.push({ route: 'agenda', label: 'Surat Keluar', ico: '☰' });
     } else {
       items.push({ route: 'surat-saya', label: 'Surat Saya', ico: '▤', badge: revisiCount });
-      items.push({ route: 'agenda', label: 'Buku Agenda', ico: '☰' });
+      items.push({ route: 'agenda', label: 'Surat Keluar', ico: '☰' });
     }
     items.push({ route: 'template', label: 'Template Surat', ico: '▧' });
     if (isAdmin()) items.push({ route: 'pengaturan', label: 'Pengaturan Admin', ico: '⚙' });
@@ -360,11 +361,10 @@
       + '<button class="nav-item" data-nav="buat"><span class="nav-ico">＋</span>Buat Surat</button>'
       + '<button class="nav-item" data-install-btn><span class="nav-ico">⬇</span>Pasang Aplikasi</button>'
       + '</div>'
-      + '<div class="sidebar-foot"><div class="mode-label">'
+      + '<div class="sidebar-foot">'
       + (Store.mode === 'demo'
-        ? '<strong>Mode Demo</strong> · data contoh fiktif tersimpan di perangkat ini.'
-        : '<strong>Mode Supabase</strong> · terhubung ke database sekolah.')
-      + '</div>'
+        ? '<div class="mode-label"><strong>Mode Demo</strong> · data contoh fiktif tersimpan di perangkat ini.</div>'
+        : '')
       + (Store.mode === 'demo'
         ? '<button class="nav-item" data-action="reset-demo"><span class="nav-ico">↺</span>Atur Ulang Data Demo</button>'
         : '<button class="nav-item" data-action="logout"><span class="nav-ico">⎋</span>Keluar</button>')
@@ -406,7 +406,7 @@
       isStaff()
         ? { route: 'surat-masuk', label: 'Surat Masuk', ico: '⇥',
             badge: (Store.state.incoming || []).filter((x) => x.status === 'baru').length }
-        : { route: 'agenda', label: 'Agenda', ico: '☰' },
+        : { route: 'agenda', label: 'Surat Keluar', ico: '☰' },
       { route: 'menu', label: 'Menu', ico: '≡' }
     ];
     bottom.innerHTML = bottomItems.map((m) =>
@@ -623,17 +623,20 @@
   }
   function wizardHasMeaningfulInput(letter, step) {
     if (!letter) return false;
-    if (letter._isNew === false || letter.number_full || step > 1) return true;
-    if (letter.unit_slug !== 'sekolah'
-      || letter.template_slug !== 'permohonan-peminjaman'
-      || String(letter.classification_code || '') !== '005') return true;
-    const textFields = [letter.activity_code, letter.recipient_name, letter.subject];
+    // Memilih unit/template/kode di langkah 1 BUKAN isian berarti:
+    // bebas ganti-ganti tanpa autosave dan tanpa dialog kosongkan.
+    // Isian berarti hanya teks formulir sungguhan langkah 2 ke atas.
+    const textFields = [letter.recipient_name];
     if (textFields.some((v) => String(v || '').trim())) return true;
+    const tpl = Store.templateBySlug(letter.template_slug);
+    const subject = String(letter.subject || '').trim();
+    if (subject && (!tpl || subject !== tpl.name)) return true;
     if (letter.applicant_role && letter.applicant_role !== 'Panitia Kegiatan') return true;
     if (letter.location && letter.location !== 'SMA Negeri 1 Bancar') return true;
+    if (letter.letter_date && letter.letter_date !== new Date().toISOString().slice(0, 10)) return true;
     const form = letter.form_data || {};
     const hasFormValue = Object.entries(form).some(([key, value]) => {
-      if (key === 'sifat') return false;
+      if (key === 'sifat' || key === 'imported') return false;
       return Array.isArray(value)
         ? value.some((v) => String(v || '').trim())
         : String(value || '').trim();
@@ -659,7 +662,9 @@
   }
   function saveWizardAutosave() {
     if (!ui.wizard || !Store.user) return;
-    if (!ui.wizard.touched) {
+    readWizardForm();
+    if (!ui.wizard.touched || !wizardHasMeaningfulInput(ui.wizard.letter, ui.wizard.step)) {
+      ui.wizard.touched = false;
       ui.wizard.savedAt = null;
       try { localStorage.removeItem(autosaveKey(ui.wizard.letter._isNew ? null : ui.wizard.letter.id)); }
       catch (e) { /* abaikan */ }
@@ -667,7 +672,6 @@
       return;
     }
     try {
-      readWizardForm();
       const letter = ui.wizard.letter;
       const key = autosaveKey(letter._isNew ? null : letter.id);
       const savedAt = new Date().toISOString();
@@ -687,8 +691,7 @@
       // Bersihkan simpanan lama yang hanya berisi wizard bawaan kosong.
       // Keadaan itu dulu ikut tersimpan sesudah dikosongkan, sehingga
       // terlihat seperti draft lama dan tombol kosongkan muncul lagi.
-      if (!letterId && data.touched !== true
-        && !wizardHasMeaningfulInput(data.letter, data.step || 1)) {
+      if (!letterId && !wizardHasMeaningfulInput(data.letter, data.step || 1)) {
         localStorage.removeItem(autosaveKey(letterId));
         return null;
       }
@@ -727,8 +730,6 @@
         ui.route = 'buat';
         location.hash = '#/buat';
         render();
-        toast('Isian surat sebelumnya dipulihkan di langkah terakhir. '
-          + 'Klik Mulai Surat Baru bila ingin mengosongkan.', 'info');
         return;
       }
     }
@@ -739,7 +740,6 @@
         ui.route = 'buat';
         location.hash = '#/buat';
         render();
-        toast('Isian revisi sebelumnya dipulihkan di langkah terakhir.', 'info');
         return;
       }
     }
@@ -752,16 +752,14 @@
         letter.template_slug = t.slug;
         letter.unit_slug = t.units[0];
         letter.classification_code = t.code || '';
-        letter.subject = t.name;
         letter.form_data.sifat = t.sifat || 'penting';
         initTemplateFields(letter, t);
       }
     }
-    ui.wizard = { step: 1, letter, touched: Boolean(existing || templateSlug), savedAt: null };
+    ui.wizard = { step: 1, letter, touched: false, savedAt: null };
     ui.route = 'buat';
     location.hash = '#/buat';
     render();
-    if (ui.wizard.touched) saveWizardAutosave();
   }
   function wizardTemplate() {
     return Store.templateBySlug(ui.wizard.letter.template_slug) || {};
@@ -976,7 +974,7 @@
       + ' · ' + esc(t.name || '') + (l.number_full ? ' · Nomor ' + esc(l.number_full) : '') + '</p></div>'
       + '<div class="spacer"></div>'
       + '<button class="btn btn-outline btn-sm" data-action="wizard-new"'
-      + (w.touched ? '' : ' hidden') + '>Mulai Surat Baru</button></div>'
+      + (w.touched ? '' : ' hidden') + '>Kosongkan Isian</button></div>'
       + '<p class="autosave-note" id="autosave-note"' + (w.savedAt ? '' : ' hidden') + '>'
       + esc(autosaveNoteText()) + '</p>'
       + '<div class="stepper">'
@@ -998,6 +996,7 @@
     let autosaveTimer = null;
     $$('input, textarea, select', root).forEach((input) => {
       const queue = () => {
+        if (ui.wizard.step < 2) return;
         markWizardTouched();
         clearTimeout(autosaveTimer);
         autosaveTimer = setTimeout(saveWizardAutosave, 350);
@@ -1007,7 +1006,7 @@
     });
     const newBtn = $('[data-action="wizard-new"]', root);
     if (newBtn) newBtn.addEventListener('click', async () => {
-      const ok = await confirmModal('Mulai surat baru?',
+      const ok = await confirmModal('Kosongkan isian?',
         '<p>Isian surat yang belum diajukan ini akan dikosongkan dari penyimpanan otomatis. '
         + 'Draft resmi yang sudah disimpan lewat tombol Simpan Draft tidak terpengaruh.</p>',
         'Ya, kosongkan isian', true);
@@ -1018,7 +1017,6 @@
       toast('Isian dikosongkan. Silakan mulai surat baru.', 'info');
     });
     $$('[data-unit]', root).forEach((b) => b.addEventListener('click', () => {
-      markWizardTouched();
       readWizardForm();
       ui.wizard.letter.unit_slug = b.dataset.unit;
       const first = Store.state.templates.find((t) => t.units.includes(b.dataset.unit)
@@ -1028,24 +1026,19 @@
       if (first && (!current.units || !current.units.includes(b.dataset.unit))) {
         ui.wizard.letter.template_slug = first.slug;
         ui.wizard.letter.classification_code = first.code || '';
-        ui.wizard.letter.subject = first.name;
         ui.wizard.letter.form_data.sifat = first.sifat || 'penting';
         initTemplateFields(ui.wizard.letter, first);
       }
       render();
-      saveWizardAutosave();
     }));
     $$('[data-template]', root).forEach((b) => b.addEventListener('click', () => {
-      markWizardTouched();
       readWizardForm();
       const t = Store.templateBySlug(b.dataset.template);
       ui.wizard.letter.template_slug = t.slug;
       ui.wizard.letter.classification_code = t.code || ui.wizard.letter.classification_code;
       ui.wizard.letter.form_data.sifat = t.sifat || 'penting';
       initTemplateFields(ui.wizard.letter, t);
-      if (!ui.wizard.letter.subject) ui.wizard.letter.subject = t.name;
       render();
-      saveWizardAutosave();
     }));
     $$('[data-add-list]', root).forEach((b) => b.addEventListener('click', () => {
       markWizardTouched();
@@ -1094,12 +1087,10 @@
       const action = b.dataset.wizard;
       try {
         if (action === 'back') {
-          markWizardTouched();
           readWizardForm(); ui.wizard.step--; render(); saveWizardAutosave();
         } else if (action === 'next') {
           const errors = ui.wizard.step === 2 ? validateWizard(false) : [];
           if (errors.length) { toast(errors[0], true); return; }
-          markWizardTouched();
           readWizardForm();
           ui.wizard.step++;
           render();
@@ -1197,25 +1188,85 @@
         : '<div class="card empty"><span class="big">✓</span>Tidak ada pengajuan pada status ini.</div>');
   }
 
-  /* ---------- buku agenda ---------- */
+  /* ---------- daftar surat keluar (buku agenda) ---------- */
+  function agendaAllRows() {
+    const source = (Store.state.agenda && Store.state.agenda.length)
+      ? Store.state.agenda : Store.syncAgendaFromLetters();
+    return source.map((r) => Object.assign({}, r, {
+      unit_name: r.unit_name || (Store.unitBySlug(r.unit_slug) || {}).name || r.unit_slug || '',
+      creator_name: r.creator_name || 'Pengaju'
+    }));
+  }
   function agendaRows() {
     const f = ui.filters;
     const q = f.agendaSearch.toLowerCase();
-    return Store.state.letters
+    return agendaAllRows()
       .filter((l) => l.number_full)
+      .filter((l) => !f.agendaYear || String(l.letter_date || '').slice(0, 4) === f.agendaYear)
       .filter((l) => !f.agendaUnit || l.unit_slug === f.agendaUnit)
       .filter((l) => !f.agendaStatus || l.status === f.agendaStatus)
       .filter((l) => !q || (l.number_full + ' ' + l.subject + ' ' + l.recipient_name
         + ' ' + l.creator_name).toLowerCase().includes(q))
-      .sort((a, b) => String(b.submitted_at || b.created_at).localeCompare(String(a.submitted_at || a.created_at)));
+      .sort((a, b) => String(b.letter_date || '').localeCompare(String(a.letter_date || ''))
+        || String(b.number_full).localeCompare(String(a.number_full)));
+  }
+  function agendaDetailCell(row) {
+    const letter = Store.letterById(row.id);
+    const canOpen = letter && (isStaff() || letter.created_by === Store.user.id);
+    return canOpen ? detailBtn(letter) : '<span class="small muted">Riwayat</span>';
+  }
+  function importAgendaHTML() {
+    if (!isAdmin()) return '';
+    const imp = ui.importAgenda;
+    let preview = '';
+    if (imp) {
+      const siap = imp.rows.filter((r) => r.import_state === 'siap').length;
+      const dup = imp.rows.filter((r) => r.import_state === 'duplikat').length;
+      const bad = imp.rows.filter((r) => r.import_state === 'bermasalah').length;
+      preview = '<div class="import-preview"><p><strong>Pratinjau ' + esc(imp.fileName) + '</strong> — '
+        + imp.rows.length + ' baris terbaca: ' + siap + ' siap diimpor, '
+        + dup + ' duplikat dilewati, ' + bad + ' bermasalah.</p>'
+        + '<div class="table-scroll"><table class="data"><thead><tr><th>Baris</th><th>Nomor Surat</th>'
+        + '<th>Tanggal</th><th>Unit</th><th>Perihal</th><th>Penerima</th><th>Pengaju</th><th>Status</th><th>Keterangan</th></tr></thead><tbody>'
+        + imp.rows.map((r) =>
+          '<tr' + (r.import_state !== 'siap' ? ' class="row-batal"' : '') + '>'
+          + '<td>' + r.row_number + '</td><td><span class="letter-number">' + esc(r.number_full || '-') + '</span></td>'
+          + '<td>' + esc(r.letter_date ? L.fmtDateShort(r.letter_date) : '-') + '</td>'
+          + '<td>' + esc(r.unit_name || '-') + '</td><td>' + esc(r.subject || '-') + '</td>'
+          + '<td>' + esc(r.recipient_name || '-') + '</td><td>' + esc(r.creator_name || '-') + '</td>'
+          + '<td>' + badge(r.status) + '</td><td>' + esc(r.import_message) + '</td></tr>').join('')
+        + '</tbody></table></div>'
+        + '<div class="toolbar"><button class="btn btn-gold" data-action="import-agenda-run"'
+        + (siap ? '' : ' disabled') + '>Impor ' + siap + ' Surat Lama</button>'
+        + '<button class="btn btn-outline" data-action="import-agenda-cancel">Batalkan Pratinjau</button></div></div>';
+    }
+    return '<div class="card import-card"><h2 style="margin-top:0">Impor Agenda Surat Keluar Lama</h2>'
+      + '<p class="muted">TU yang sudah punya daftar surat keluar di Excel dapat memasukkannya ke sini '
+      + 'agar riwayatnya terisi dan nomor berikutnya tidak bentrok. Unduh templatenya, isi atau sesuaikan '
+      + 'kolom file lama (Nomor Surat, Tanggal Surat, Unit, Perihal, Penerima, Pengaju, Status), '
+      + 'lalu unggah file .xlsx atau .csv. Nomor persis seperti di Excel, termasuk nomor sisipan desimal; '
+      + 'nomor yang sudah ada dilewati.</p>'
+      + '<div class="toolbar">'
+      + '<button class="btn btn-outline" data-action="import-template-xlsx">Unduh Template Excel</button>'
+      + '<button class="btn btn-outline" data-action="import-template-csv">Unduh Template CSV</button>'
+      + '<label class="btn btn-blue" for="import-agenda-file">Unggah File Excel/CSV</label>'
+      + '<input type="file" id="import-agenda-file" accept=".xlsx,.csv" hidden>'
+      + '</div>' + preview + '</div>';
   }
   function viewAgenda() {
     const f = ui.filters;
+    const all = agendaAllRows();
     const rows = agendaRows();
-    return '<h1>Buku Agenda Surat Keluar</h1>'
-      + '<p class="muted">Seluruh nomor yang pernah dikunci, termasuk nomor batal yang tidak dipakai ulang.</p>'
+    const years = Array.from(new Set(all.map((r) => String(r.letter_date || '').slice(0, 4))
+      .filter((y) => /^\d{4}$/.test(y)))).sort().reverse();
+    return '<h1>Daftar Surat Keluar</h1>'
+      + '<p class="muted">Buku agenda riwayat surat keluar seluruh sekolah. '
+      + 'Daftar ini terisi otomatis setiap surat diajukan dan mendapat nomor resmi; '
+      + 'draft yang belum diajukan belum masuk daftar ini. Nomor batal tetap tercatat dan tidak dipakai ulang.</p>'
+      + importAgendaHTML()
       + '<div class="toolbar">'
       + '<input class="input search-box" data-filter="agendaSearch" placeholder="Cari nomor, perihal, penerima, pengaju…" value="' + esc(f.agendaSearch) + '">'
+      + statusFilter(f.agendaYear, [['', 'Semua tahun']].concat(years.map((y) => [y, y])), 'agendaYear')
       + statusFilter(f.agendaUnit, [['', 'Semua unit']].concat(
         Store.state.units.map((u) => [u.slug, u.name])), 'agendaUnit')
       + statusFilter(f.agendaStatus, [['', 'Semua status']].concat(
@@ -1223,33 +1274,92 @@
       + '<button class="btn btn-outline" data-action="export-agenda">Ekspor Excel (CSV)</button>'
       + '</div>'
       + (rows.length
-        ? '<table class="data"><thead><tr><th>Nomor Surat</th><th>Tanggal</th><th>Perihal</th>'
+        ? '<div class="table-scroll"><table class="data"><thead><tr><th>Nomor Surat</th><th>Tanggal</th><th>Unit</th><th>Perihal</th>'
           + '<th>Penerima</th><th>Pengaju</th><th>Status</th><th></th></tr></thead><tbody>'
           + rows.map((l) =>
             '<tr' + (l.status === 'batal' ? ' class="row-batal"' : '') + '>'
-            + '<td><span class="letter-number">' + esc(l.number_full) + '</span><br>'
-            + '<span class="unit-chip">' + esc((Store.unitBySlug(l.unit_slug) || {}).name || '') + '</span></td>'
+            + '<td><span class="letter-number">' + esc(l.number_full) + '</span></td>'
             + '<td>' + esc(L.fmtDateShort(l.letter_date)) + '</td>'
-            + '<td><strong>' + esc(l.subject) + '</strong>'
+            + '<td><span class="unit-chip">' + esc(l.unit_name) + '</span></td>'
+            + '<td><strong>' + esc(l.subject || '-') + '</strong>'
             + (l.status === 'batal' && l.cancel_reason
               ? '<br><span class="small">Alasan batal: ' + esc(l.cancel_reason) + '</span>' : '')
-            + '</td><td>' + esc(l.recipient_name) + '</td>'
-            + '<td>' + esc(l.creator_name) + '</td>'
+            + '</td><td>' + esc(l.recipient_name || '-') + '</td>'
+            + '<td>' + esc(l.creator_name) + (l.applicant_role ? '<br><span class="small">' + esc(l.applicant_role) + '</span>' : '') + '</td>'
             + '<td>' + badge(l.status) + '</td>'
-            + '<td>' + detailBtn(l) + '</td></tr>').join('')
-          + '</tbody></table>'
-        : '<div class="card empty"><span class="big">☰</span>Tidak ada nomor surat yang cocok dengan filter.</div>');
+            + '<td>' + agendaDetailCell(l) + '</td></tr>').join('')
+          + '</tbody></table></div>'
+        : '<div class="card empty"><span class="big">☰</span>'
+          + (all.length
+            ? 'Tidak ada surat keluar yang cocok dengan pencarian/filter ini.'
+            : '<strong>Belum ada surat keluar tercatat.</strong><br>'
+              + 'Daftar ini terisi otomatis setiap surat diajukan dan mendapat nomor resmi. '
+              + 'Draft yang belum diajukan belum masuk daftar ini.'
+              + (isAdmin() ? '<br>Agenda lama dari Excel TU dapat dimasukkan lewat panel impor di atas.' : ''))
+          + '</div>');
   }
   function exportAgenda() {
     const rows = agendaRows();
-    const head = ['Nomor Surat', 'Tanggal Surat', 'Unit', 'Perihal', 'Penerima', 'Pengaju', 'Peran', 'Status', 'Alasan Batal'];
+    const head = ['Nomor Surat', 'Tanggal Surat', 'Unit', 'Perihal', 'Penerima', 'Pengaju', 'Status'];
     const csv = [head].concat(rows.map((l) => [
-      l.number_full, l.letter_date, (Store.unitBySlug(l.unit_slug) || {}).name || '',
-      l.subject, l.recipient_name, l.creator_name, l.applicant_role || '',
-      D.STATUS[l.status], l.cancel_reason || ''
+      l.number_full, l.letter_date, l.unit_name,
+      l.subject, l.recipient_name, l.creator_name, D.STATUS[l.status] || l.status
     ])).map((r) => r.map((c) => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(';')).join('\n');
-    downloadBlob(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }), 'buku-agenda-tu-smancar.csv');
-    toast('Buku agenda diekspor. File CSV dapat dibuka di Excel.');
+    downloadBlob(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }), 'daftar-surat-keluar-tu-smancar.csv');
+    toast('Daftar surat keluar diekspor. File CSV dapat dibuka di Excel.');
+  }
+  function bindAgenda(root) {
+    const tplXlsx = $('[data-action="import-template-xlsx"]', root);
+    if (tplXlsx) tplXlsx.addEventListener('click', () => {
+      downloadBlob(window.TU_IMPORT.templateXLSX(), 'template-impor-surat-keluar.xlsx');
+      toast('Template Excel diunduh.');
+    });
+    const tplCsv = $('[data-action="import-template-csv"]', root);
+    if (tplCsv) tplCsv.addEventListener('click', () => {
+      downloadBlob(new Blob([window.TU_IMPORT.templateCSV()], { type: 'text/csv;charset=utf-8' }),
+        'template-impor-surat-keluar.csv');
+      toast('Template CSV diunduh. File ini dapat dibuka dan diedit di Excel.');
+    });
+    const fileInput = $('#import-agenda-file', root);
+    if (fileInput) fileInput.addEventListener('change', async () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      try {
+        showLoading('Membaca file ' + file.name + '…');
+        const matrix = await window.TU_IMPORT.parseFile(file);
+        const rows = window.TU_IMPORT.normalizeRows(matrix, Store.state.units,
+          agendaAllRows().map((r) => r.number_full));
+        ui.importAgenda = { fileName: file.name, rows };
+        render();
+        toast(rows.length + ' baris terbaca. Periksa pratinjau sebelum mengimpor.', 'info');
+      } catch (e) {
+        toast(e.message, true);
+      } finally {
+        hideLoading();
+      }
+    });
+    const cancelBtn = $('[data-action="import-agenda-cancel"]', root);
+    if (cancelBtn) cancelBtn.addEventListener('click', () => {
+      ui.importAgenda = null;
+      render();
+    });
+    const runBtn = $('[data-action="import-agenda-run"]', root);
+    if (runBtn) runBtn.addEventListener('click', async () => {
+      if (!ui.importAgenda) return;
+      try {
+        const result = await withBtnLoading(runBtn, 'Mengimpor agenda lama…',
+          () => Store.importAgenda(ui.importAgenda.rows));
+        const inserted = result.inserted != null ? result.inserted : 0;
+        const skipped = result.skipped_duplicates || 0;
+        ui.importAgenda = null;
+        render();
+        toast('Impor selesai: ' + inserted + ' surat lama masuk daftar surat keluar'
+          + (skipped ? ', ' + skipped + ' duplikat dilewati' : '')
+          + '. Nomor berikutnya mengikuti nomor urut tertinggi hasil impor.');
+      } catch (e) {
+        toast(e.message, true);
+      }
+    });
   }
   function downloadBlob(blob, filename) {
     const a = document.createElement('a');
@@ -2730,6 +2840,7 @@
     if (exportBtn) exportBtn.addEventListener('click', exportAgenda);
     bindDetailButtons(view);
     if (ui.route === 'buat') bindWizard(view);
+    if (ui.route === 'agenda') bindAgenda(view);
     if (ui.route === 'detail') bindDetail(view);
     if (ui.route === 'pengaturan') bindSettings(view);
     if (ui.route === 'template') bindTemplates(view);

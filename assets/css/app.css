@@ -520,3 +520,20 @@ div.field .hint{font-weight:400;color:var(--muted);font-size:12.5px}
 .template-preview-col .kop-line{font-size:10.5pt}
 .template-preview-col .kop-strong{font-size:12.5pt}
 .template-preview-col .kop-small{font-size:8pt}
+.table-scroll{overflow-x:auto;border-radius:14px}
+.table-scroll table.data{min-width:760px}
+.import-card{margin:16px 0}
+.import-preview{margin-top:14px}
+.import-preview .table-scroll{max-height:420px;overflow:auto}
+@media (max-width:760px){
+  .table-scroll{overflow:visible}
+  .table-scroll table.data{min-width:0}
+  .import-preview .table-scroll{max-height:none}
+}
+select.input.filter-select{width:auto}
+.table-scroll table.data{min-width:980px}
+.import-preview .table-scroll table.data{min-width:1080px}
+@media (max-width:760px){
+  .table-scroll table.data,.import-preview .table-scroll table.data{min-width:0}
+  select.input.filter-select{flex:1}
+}

@@ -54,7 +54,7 @@
   const Store = {
     mode: (CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY) ? 'supabase' : 'demo',
     user: null,
-    state: { units: [], codes: [], signatories: [], templates: [], letters: [], incoming: [], counters: {} },
+    state: { units: [], codes: [], signatories: [], templates: [], letters: [], incoming: [], counters: {}, agenda: [] },
     session: null,
 
     /* ---------- util ---------- */
@@ -67,6 +67,26 @@
     templateBySlug(slug) { return this.state.templates.find((t) => t.slug === slug); },
     activeTemplates() { return this.state.templates.filter((t) => t.is_active !== false); },
     letterById(id) { return this.state.letters.find((l) => l.id === id); },
+    /* Daftar Surat Keluar (buku agenda): metadata riwayat seluruh sekolah.
+     * Di Mode Demo diturunkan dari surat lokal; di Mode Supabase dimuat
+     * lewat RPC tu_outgoing_agenda agar guru melihat metadata agenda
+     * tanpa bisa membuka isi surat orang lain. */
+    syncAgendaFromLetters() {
+      this.state.agenda = this.state.letters
+        .filter((l) => l.number_full)
+        .map((l) => ({
+          id: l.id, number_full: l.number_full, letter_date: l.letter_date,
+          unit_slug: l.unit_slug,
+          unit_name: (this.unitBySlug(l.unit_slug) || {}).name || l.unit_slug,
+          subject: l.subject || '', recipient_name: l.recipient_name || '',
+          creator_name: l.creator_name || '', applicant_role: l.applicant_role || '',
+          status: l.status, cancel_reason: l.cancel_reason || null,
+          classification_code: l.classification_code || '',
+          activity_code: l.activity_code || '', submitted_at: l.submitted_at || null,
+          created_by: l.created_by, imported: !!(l.form_data && l.form_data.imported)
+        }));
+      return this.state.agenda;
+    },
     cleanNip(raw) {
       return String(raw == null ? '' : raw).trim().replace(/^nip\.?\s*/i, '').trim();
     },
@@ -114,6 +134,7 @@
       return seed;
     },
     demoSave() {
+      this.syncAgendaFromLetters();
       const { units, codes, signatories, templates, letters, incoming, counters } = this.state;
       localStorage.setItem(DEMO_KEY, JSON.stringify({
         units, codes, signatories, templates, letters, incoming, counters,
@@ -236,7 +257,7 @@
         template_slug: templateSlugById[l.template_id] || 'surat-umum',
         classification_code: codeById[l.classification_code_id] || '',
         activity_code: l.activity_code || '', created_by: l.created_by,
-        creator_name: l.created_by === userId ? this.user.full_name : 'Pengaju',
+        creator_name: l.creator_name || (l.created_by === userId ? this.user.full_name : 'Pengaju'),
         creator_phone: l.created_by === userId ? (this.user.phone || '') : '',
         applicant_role: l.applicant_role || '', recipient_name: l.recipient_name || '',
         subject: l.subject || '', letter_date: l.letter_date,
@@ -253,6 +274,20 @@
         files: l.tu_letter_files || [],
         created_at: l.created_at, updated_at: l.updated_at
       }));
+      // Daftar Surat Keluar: metadata agenda seluruh sekolah untuk semua
+      // pengguna login (SQL 06). Bila RPC belum ada, pakai surat yang
+      // termuat saja agar aplikasi tetap jalan.
+      try {
+        const agenda = await this.sbFetch('/rest/v1/rpc/tu_outgoing_agenda', {
+          method: 'POST', body: {}
+        });
+        this.state.agenda = (agenda || []).map((r) => Object.assign({}, r, {
+          unit_name: r.unit_name || (this.unitBySlug(r.unit_slug) || {}).name || r.unit_slug,
+          creator_name: r.creator_name || 'Pengaju'
+        }));
+      } catch (e) {
+        this.syncAgendaFromLetters();
+      }
       // Surat masuk hanya untuk Staff/Admin TU (RLS mengembalikan
       // kosong untuk guru). Gagal muat tidak menggagalkan aplikasi.
       try {
@@ -366,6 +401,7 @@
           .map((t) => normalizeTemplate(t, D.TEMPLATES.find((m) => m.slug === t.slug)));
         this.state.incoming = seed.incoming || [];
         this.state.counters = seed.counters || {};
+        this.syncAgendaFromLetters();
         this.user = this.clone(D.DEMO_USERS[seed.role || 'guru']);
         await this.resolveAssets();
         return;
@@ -587,6 +623,96 @@
       await this.sbLoadAll();
     },
 
+
+
+    /* ---------- impor agenda surat keluar lama (Admin TU) ---------- */
+    async importAgenda(rows) {
+      const ready = (rows || []).filter((r) => r.import_state === 'siap');
+      if (!ready.length) throw new Error('Tidak ada baris siap impor. Periksa pratinjau baris bermasalah/duplikat.');
+      if (this.mode === 'supabase') {
+        let result;
+        try {
+          result = await this.sbFetch('/rest/v1/rpc/tu_import_outgoing_letters', {
+            method: 'POST',
+            body: { p_rows: ready.map((r) => ({
+              number_full: r.number_full, letter_date: r.letter_date,
+              unit_slug: r.unit_slug, subject: r.subject,
+              recipient_name: r.recipient_name, creator_name: r.creator_name,
+              status: r.status, classification_code: r.classification_code,
+              activity_code: r.activity_code
+            })) }
+          });
+        } catch (e) {
+          if (/tu_import_outgoing_letters|function|creator_name|imported_at/i.test(e.message)) {
+            throw new Error('Fungsi impor agenda belum ada di database. '
+              + 'Jalankan supabase/06-surat-keluar-impor-agenda.sql di SQL Editor Supabase, lalu coba lagi. (' + e.message + ')');
+          }
+          throw e;
+        }
+        await this.sbLoadAll();
+        return result || { inserted: ready.length, skipped_duplicates: 0 };
+      }
+      // Mode Demo: masuk sebagai riwayat lama di data lokal.
+      const existing = new Set(this.state.letters
+        .map((l) => String(l.number_full || '').trim().toLowerCase()).filter(Boolean));
+      let inserted = 0;
+      let skipped = 0;
+      ready.forEach((r) => {
+        const key = String(r.number_full).trim().toLowerCase();
+        if (existing.has(key)) { skipped++; return; }
+        existing.add(key);
+        const unit = this.unitBySlug(r.unit_slug);
+        if (!unit) { skipped++; return; }
+        if (r.classification_code
+          && !this.state.codes.some((c) => c.unit_slug === r.unit_slug && c.code === r.classification_code)) {
+          this.state.codes.push({
+            id: 'kode-' + this.uid().slice(0, 8), unit_slug: r.unit_slug,
+            code: r.classification_code,
+            label: 'Diimpor dari agenda lama (label menunggu konfirmasi TU)'
+          });
+        }
+        const letter = {
+          id: 'impor-' + this.uid().slice(0, 12), _isNew: false,
+          unit_slug: r.unit_slug, template_slug: 'surat-umum',
+          classification_code: r.classification_code || '',
+          activity_code: r.activity_code || '',
+          created_by: this.user.id,
+          creator_name: r.creator_name || 'Pengaju',
+          creator_phone: '', applicant_role: '',
+          recipient_name: r.recipient_name || '', subject: r.subject || '',
+          letter_date: r.letter_date,
+          event_start: null, event_end: null, location: 'SMA Negeri 1 Bancar',
+          form_data: { activity: r.subject || '', sifat: 'penting', imported: true },
+          participants: [], body_snapshot: null,
+          status: r.status || 'diarsipkan',
+          series_key: null,
+          sequence_number: r.is_decimal ? null : (r.sequence_number || null),
+          number_full: r.number_full,
+          history: [{
+            from_status: null, to_status: r.status || 'diarsipkan',
+            changed_by_name: this.user.full_name,
+            note: 'Diimpor dari agenda surat keluar lama.',
+            created_at: new Date().toISOString()
+          }],
+          reviews: [], files: [],
+          cancel_reason: r.status === 'batal' ? 'Diimpor dari agenda lama.' : null,
+          submitted_at: r.letter_date + 'T00:00:00.000Z',
+          created_at: new Date().toISOString(), updated_at: new Date().toISOString()
+        };
+        letter.series_key = this.demoSeriesKey(unit, letter);
+        this.state.letters.push(letter);
+        // Penghitung berikutnya mengikuti nomor urut tertinggi hasil impor
+        // (nomor sisipan desimal 138.2 dihitung sebagai 138).
+        if (r.sequence_floor) {
+          const keyCounter = letter.series_key;
+          this.state.counters[keyCounter] = Math.max(
+            this.state.counters[keyCounter] || 0, r.sequence_floor);
+        }
+        inserted++;
+      });
+      this.demoSave();
+      return { inserted, skipped_duplicates: skipped };
+    },
 
     /* ---------- CRUD template surat (Admin TU) ---------- */
     validateTemplateData(data) {
