@@ -104,7 +104,7 @@ Admin TU adalah Staff TU dengan hak pengaturan, termasuk jalur membuat dan menye
 
 Hak akses tambahan:
 
-- Mengelola akun Guru dan Staff TU.
+- Mengelola akun Guru dan Staff TU dari menu **Pengguna** di aplikasi, cukup dari HP tanpa SQL Editor: pengguna baru mendaftar sendiri lewat **Daftar Akun Baru** di halaman masuk (nama, email, kata sandi, nomor HP/WA pilihan) dan otomatis berrole Guru/Panitia; Admin mengubah nama, nomor HP/WA, role (Guru/Panitia, Staff TU, Admin TU), dan aktif/nonaktif, dengan pencarian nama/nomor dan filter role. Perubahan role berlaku saat pengguna memuat ulang/login lagi. Role/status akun Admin sendiri dan Admin aktif terakhir tidak dapat diturunkan/dinonaktifkan dari menu ini. Pengguna nonaktif ditolak masuk dashboard dengan pesan hubungi Admin TU dan tombol keluar; fungsi database juga tidak mengakui role akun nonaktif.
 - Mengelola unit penerbit, kop, logo, dan penandatangan.
 - Mengelola kode klasifikasi dan pola penomoran.
 - Mengelola template surat dan field formulirnya.
@@ -319,7 +319,11 @@ Empat langkah:
 3. **Lampiran** — daftar peserta, jadwal, atau berkas pendukung.
 4. **Pratinjau** — tampilan A4 persis hasil cetak, lalu Simpan Draft atau Ajukan.
 
-### 10.3 Detail Surat
+### 10.3 Pengguna (Admin TU)
+
+Menu khusus Admin TU di sidebar/drawer HP berisi petunjuk menambah Staff TU dari HP (Staff TU baru membuka aplikasi, Daftar Akun Baru, Admin membuka Pengguna, ubah role menjadi Staff TU, simpan, Staff TU login lagi), pencarian nama/nomor HP, filter role, dan kartu pengguna (nama, role, nomor HP/WA, status aktif, tanggal bergabung) yang dapat diubah dan disimpan dengan toast/loading dalam aplikasi. Di HP kartu bertumpuk satu kolom; di desktop grid multi-kolom. Mode Demo menampilkan pengguna contoh dan perubahan tersimpan lokal. Staff TU dan Guru tidak melihat menu ini.
+
+### 10.4 Detail Surat
 
 Satu halaman untuk melihat seluruh riwayat surat:
 

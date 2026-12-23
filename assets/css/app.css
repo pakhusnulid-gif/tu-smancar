@@ -573,3 +573,30 @@ select.input.filter-select{width:auto}
   .table-scroll table.data,.import-preview .table-scroll table.data{min-width:0}
   select.input.filter-select{flex:1}
 }
+
+/* login / daftar akun baru */
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--cream);
+  border:1px solid var(--line);border-radius:13px;padding:5px;margin:16px 0 4px}
+.auth-tabs button{border:0;background:transparent;border-radius:9px;min-height:44px;
+  font-weight:800;color:var(--muted);cursor:pointer;padding:8px 6px}
+.auth-tabs button.active{background:var(--blue-900);color:#fff}
+.auth-notice{text-align:left;background:#e2f2e7;border:1px solid #bfe3cc;color:#14532d;
+  border-radius:12px;padding:12px 14px;margin:14px 0 2px;font-size:14px;line-height:1.5}
+.login-card .field{text-align:left}
+
+/* menu Pengguna Admin TU */
+.user-guide{margin:14px 0}
+.user-steps{margin:0;padding-left:22px;line-height:1.65}
+.user-steps li{margin:4px 0}
+.user-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.user-card{display:flex;flex-direction:column}
+.user-card .btn{align-self:flex-start;margin-top:auto}
+.user-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px}
+.user-head-main{flex:1;min-width:0;overflow-wrap:anywhere}
+.user-avatar{width:44px;height:44px;flex:0 0 auto;font-size:15px}
+@media (max-width:760px){
+  .user-grid{grid-template-columns:1fr}
+  .user-card .btn{width:100%}
+  .login-wrap{padding:14px}
+  .login-card{padding:22px 18px}
+}

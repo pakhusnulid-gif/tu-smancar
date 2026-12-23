@@ -54,7 +54,7 @@
   const Store = {
     mode: (CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY) ? 'supabase' : 'demo',
     user: null,
-    state: { units: [], codes: [], signatories: [], templates: [], letters: [], incoming: [], counters: {}, agenda: [] },
+    state: { units: [], codes: [], signatories: [], templates: [], letters: [], incoming: [], counters: {}, agenda: [], users: [] },
     session: null,
 
     /* ---------- util ---------- */
@@ -105,7 +105,7 @@
         units: this.clone(D.UNITS), codes: this.clone(D.CODES),
         signatories: this.clone(D.SIGNATORIES),
         templates: this.clone(D.TEMPLATES), letters,
-        incoming: D.seedIncoming(),
+        incoming: D.seedIncoming(), users: D.seedUsers(),
         counters: D.seedCounters(letters), role: 'guru'
       };
     },
@@ -116,6 +116,7 @@
           const data = JSON.parse(raw);
           // Migrasi data demo lama: surat masuk dan pangkat/golongan.
           if (!Array.isArray(data.incoming)) data.incoming = D.seedIncoming();
+          if (!Array.isArray(data.users) || !data.users.length) data.users = D.seedUsers();
           if (!Array.isArray(data.templates) || !data.templates.length) {
             data.templates = this.clone(D.TEMPLATES);
           } else {
@@ -136,9 +137,9 @@
     },
     demoSave() {
       this.syncAgendaFromLetters();
-      const { units, codes, signatories, templates, letters, incoming, counters } = this.state;
+      const { units, codes, signatories, templates, letters, incoming, counters, users } = this.state;
       localStorage.setItem(DEMO_KEY, JSON.stringify({
-        units, codes, signatories, templates, letters, incoming, counters,
+        units, codes, signatories, templates, letters, incoming, counters, users,
         role: this.user ? this.user.role : 'guru'
       }));
     },
@@ -146,11 +147,14 @@
       localStorage.removeItem(DEMO_KEY);
       const seed = this.demoSeed();
       Object.assign(this.state, seed);
-      this.user = this.clone(D.DEMO_USERS[seed.role]);
+      this.user = this.clone((seed.users || []).find((u) => u.role === seed.role)
+        || D.DEMO_USERS[seed.role]);
       this.demoSave();
     },
     setDemoRole(role) {
-      this.user = this.clone(D.DEMO_USERS[role]);
+      const found = (this.state.users || []).find((u) => u.role === role && u.is_active !== false)
+        || (this.state.users || []).find((u) => u.role === role);
+      this.user = this.clone(found || D.DEMO_USERS[role]);
       this.demoSave();
     },
 
@@ -195,13 +199,137 @@
     sbLogout() {
       this.session = null;
       this.user = null;
+      this.state.users = [];
       localStorage.removeItem(SESSION_KEY);
+    },
+    /* Daftar akun baru dari halaman login (tanpa SQL Editor).
+     * Profil otomatis dibuat trigger database berrole guru, nama dari
+     * metadata full_name. Nomor HP ikut metadata dan disalin ke profil
+     * saat sesi pertama dimuat (lihat sbLoadAll). */
+    async sbSignUp(input) {
+      let data;
+      try {
+        data = await this.sbFetch('/auth/v1/signup', {
+          method: 'POST',
+          body: {
+            email: input.email, password: input.password,
+            data: { full_name: input.full_name, phone: input.phone || '' }
+          }
+        });
+      } catch (e) {
+        const m = String(e.message || '');
+        if (/already registered|already exists|user already/i.test(m)) {
+          throw new Error('Email ini sudah terdaftar. Silakan masuk dengan email tersebut, atau hubungi Admin TU bila lupa kata sandi.');
+        }
+        if (/password/i.test(m)) {
+          throw new Error('Kata sandi belum memenuhi syarat. Gunakan kata sandi yang lebih panjang dan kuat, minimal 6 karakter.');
+        }
+        if (/invalid.*email|email.*invalid|valid email/i.test(m)) {
+          throw new Error('Alamat email belum benar. Periksa kembali penulisannya.');
+        }
+        if (/signup.*disabled|signups not allowed/i.test(m)) {
+          throw new Error('Pendaftaran akun sedang ditutup. Hubungi Admin TU untuk dibuatkan akun.');
+        }
+        throw e;
+      }
+      const identities = data && data.user && data.user.identities;
+      if (Array.isArray(identities) && identities.length === 0) {
+        throw new Error('Email ini sudah terdaftar. Silakan masuk dengan email tersebut, atau hubungi Admin TU bila lupa kata sandi.');
+      }
+      if (data && data.access_token && data.user) {
+        this.session = data;
+        localStorage.setItem(SESSION_KEY, JSON.stringify(data));
+        await this.sbLoadAll();
+        return { session: true, user: this.user };
+      }
+      return { session: false, user: null };
+    },
+    /* Daftar profil untuk menu Pengguna Admin TU. RLS mengizinkan
+     * staff membaca profil dan Admin TU mengubahnya; tidak perlu
+     * SQL baru. Email tidak ada di tu_profiles, jadi tidak ditampilkan. */
+    async loadUsers() {
+      if (this.mode === 'demo') return this.state.users;
+      const rows = await this.sbFetch('/rest/v1/tu_profiles'
+        + '?select=id,full_name,role,phone,is_active,created_at,updated_at'
+        + '&order=created_at.asc');
+      this.state.users = rows;
+      return rows;
+    },
+    async saveUser(profile) {
+      const users = this.state.users || [];
+      const target = users.find((u) => u.id === profile.id) || {};
+      const isSelf = this.user && profile.id === this.user.id;
+      if (isSelf && profile.role !== target.role) {
+        throw new Error('Role akun Anda sendiri tidak dapat diturunkan dari menu ini agar Anda tidak terkunci di luar aplikasi.');
+      }
+      if (isSelf && profile.is_active === false) {
+        throw new Error('Akun Anda sendiri tidak dapat dinonaktifkan dari menu ini agar Anda tidak terkunci di luar aplikasi.');
+      }
+      const activeAdmins = users.filter((u) => u.role === 'admin_tu' && u.is_active !== false);
+      if (target.role === 'admin_tu' && target.is_active !== false
+        && activeAdmins.length <= 1
+        && (profile.role !== 'admin_tu' || profile.is_active === false)) {
+        throw new Error('Ini Admin TU aktif terakhir. Angkat Admin TU lain terlebih dahulu sebelum menurunkan role atau menonaktifkannya.');
+      }
+      const clean = {
+        id: profile.id,
+        full_name: String(profile.full_name || '').trim(),
+        phone: String(profile.phone || '').trim() || null,
+        role: profile.role,
+        is_active: profile.is_active !== false
+      };
+      if (!clean.full_name) throw new Error('Nama pengguna wajib diisi.');
+      if (!['guru', 'staff_tu', 'admin_tu'].includes(clean.role)) {
+        throw new Error('Role pengguna tidak dikenal.');
+      }
+      let saved = Object.assign({}, target, clean);
+      if (this.mode === 'demo') {
+        this.state.users = users.map((u) => (u.id === clean.id ? saved : u));
+        if (isSelf) this.user = this.clone(saved);
+        this.demoSave();
+        return saved;
+      }
+      const rows = await this.sbFetch('/rest/v1/tu_profiles?id=eq.' + clean.id, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: {
+          full_name: clean.full_name, phone: clean.phone,
+          role: clean.role, is_active: clean.is_active,
+          updated_at: new Date().toISOString()
+        }
+      });
+      if (Array.isArray(rows) && rows.length) saved = rows[0];
+      this.state.users = users.map((u) => (u.id === clean.id ? saved : u));
+      if (isSelf) this.user = saved;
+      return saved;
     },
     async sbLoadAll() {
       const userId = this.session.user.id;
       const profiles = await this.sbFetch('/rest/v1/tu_profiles?id=eq.' + userId + '&select=*');
       if (!profiles.length) throw new Error('Profil pengguna belum dibuat. Hubungi Admin TU.');
       this.user = profiles[0];
+      // Salin nama/nomor HP dari metadata pendaftaran bila profil masih
+      // kosong (trigger database hanya menyalin full_name).
+      const meta = (this.session.user && this.session.user.user_metadata) || {};
+      const patch = {};
+      if (!this.user.full_name && meta.full_name) patch.full_name = meta.full_name;
+      if (!this.user.phone && meta.phone) patch.phone = meta.phone;
+      if (Object.keys(patch).length) {
+        try {
+          const rows = await this.sbFetch('/rest/v1/tu_profiles?id=eq.' + userId, {
+            method: 'PATCH', headers: { Prefer: 'return=representation' }, body: patch
+          });
+          if (Array.isArray(rows) && rows.length) this.user = rows[0];
+          else Object.assign(this.user, patch);
+        } catch (e) { Object.assign(this.user, patch); }
+      }
+      // Akun nonaktif ditolak masuk dashboard oleh aplikasi. Role-nya
+      // juga tidak diakui fungsi database (tu_current_role menyaring
+      // is_active), jadi hak Staff/Admin-nya ikut berhenti.
+      if (this.user.is_active === false) {
+        this.state.users = [];
+        return;
+      }
       const [units, codes, signatories, dbTemplates, letters] = await Promise.all([
         this.sbFetch('/rest/v1/tu_units?select=*&order=name'),
         this.sbFetch('/rest/v1/tu_classification_codes?select=*'),
@@ -301,6 +429,12 @@
         }, x));
       } catch (e) {
         this.state.incoming = [];
+      }
+      // Menu Pengguna hanya Admin TU: muat daftar profilnya sekalian.
+      if (this.user.role === 'admin_tu') {
+        try { await this.loadUsers(); } catch (e) { this.state.users = []; }
+      } else {
+        this.state.users = [];
       }
       await this.resolveAssets();
     },
@@ -402,8 +536,10 @@
           .map((t) => normalizeTemplate(t, D.TEMPLATES.find((m) => m.slug === t.slug)));
         this.state.incoming = seed.incoming || [];
         this.state.counters = seed.counters || {};
+        this.state.users = seed.users || D.seedUsers();
         this.syncAgendaFromLetters();
-        this.user = this.clone(D.DEMO_USERS[seed.role || 'guru']);
+        this.user = this.clone(this.state.users.find((u) => u.role === (seed.role || 'guru')
+          && u.is_active !== false) || D.DEMO_USERS[seed.role || 'guru']);
         await this.resolveAssets();
         return;
       }

@@ -209,9 +209,9 @@
   });
 
   const DEMO_USERS = {
-    guru: { id: 'demo-guru', full_name: 'Rina Anggraini, S.Pd.', role: 'guru', phone: '080012345678' },
-    staff_tu: { id: 'demo-staff', full_name: 'Dewi Lestari', role: 'staff_tu', phone: '080012345679' },
-    admin_tu: { id: 'demo-admin', full_name: 'Admin TU SMANCAR', role: 'admin_tu', phone: '080012345680' }
+    guru: { id: 'demo-guru', full_name: 'Rina Anggraini, S.Pd.', role: 'guru', phone: '080012345678', is_active: true },
+    staff_tu: { id: 'demo-staff', full_name: 'Dewi Lestari', role: 'staff_tu', phone: '080012345679', is_active: true },
+    admin_tu: { id: 'demo-admin', full_name: 'Admin TU SMANCAR', role: 'admin_tu', phone: '080012345680', is_active: true }
   };
 
   function isoDaysFromNow(days, hour) {
@@ -227,6 +227,20 @@
     const d = new Date();
     d.setDate(d.getDate() + days);
     return d.toISOString().slice(0, 10);
+  }
+
+  /* Daftar pengguna contoh untuk menu Pengguna Mode Demo.
+   * Semua nama dan nomor fiktif. */
+  function seedUsers() {
+    return [
+      Object.assign({}, DEMO_USERS.admin_tu, { created_at: isoDaysFromNow(-90, 8) }),
+      Object.assign({}, DEMO_USERS.staff_tu, { created_at: isoDaysFromNow(-60, 8) }),
+      Object.assign({}, DEMO_USERS.guru, { created_at: isoDaysFromNow(-45, 8) }),
+      { id: 'demo-guru-2', full_name: 'Budi Santoso, S.Pd.', role: 'guru',
+        phone: '080012345681', is_active: true, created_at: isoDaysFromNow(-3, 8) },
+      { id: 'demo-guru-3', full_name: 'Ani Rahmawati, S.Pd.', role: 'guru',
+        phone: '080012345682', is_active: false, created_at: isoDaysFromNow(-120, 8) }
+    ];
   }
 
   function seedLetters() {
@@ -384,5 +398,5 @@
     return counters;
   }
 
-  window.TU_DATA = { STATUS, INCOMING_STATUS, SIFAT, ROLES, UNITS, CODES, SIGNATORIES, TEMPLATES, DEMO_USERS, seedLetters, seedIncoming, seedCounters, roman };
+  window.TU_DATA = { STATUS, INCOMING_STATUS, SIFAT, ROLES, UNITS, CODES, SIGNATORIES, TEMPLATES, DEMO_USERS, seedUsers, seedLetters, seedIncoming, seedCounters, roman };
 })();

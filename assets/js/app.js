@@ -14,8 +14,11 @@
     filters: {
       agendaUnit: '', agendaStatus: '', agendaSearch: '', agendaYear: '', myStatus: '',
       inboxStatus: 'diajukan',
-      incomingSearch: '', incomingMonth: '', incomingStatus: '', incomingSifat: ''
+      incomingSearch: '', incomingMonth: '', incomingStatus: '', incomingSifat: '',
+      userSearch: '', userRole: ''
     },
+    authMode: 'login',
+    authNotice: '',
     incomingDetailId: null,
     importAgenda: null,
     templateDraft: null,
@@ -336,7 +339,10 @@
       items.push({ route: 'agenda', label: 'Surat Keluar', ico: '☰' });
     }
     items.push({ route: 'template', label: 'Template Surat', ico: '▧' });
-    if (isAdmin()) items.push({ route: 'pengaturan', label: 'Pengaturan Admin', ico: '⚙' });
+    if (isAdmin()) {
+      items.push({ route: 'pengguna', label: 'Pengguna', ico: '☺' });
+      items.push({ route: 'pengaturan', label: 'Pengaturan Admin', ico: '⚙' });
+    }
     return items;
   }
 
@@ -488,6 +494,15 @@
     ui.notifOpen = false;
     if (route === 'menu') { ui.drawerOpen = true; renderShell(); return; }
     if (route === 'buat') { startWizard(); return; }
+    if (route === 'pengguna' && isAdmin() && Store.mode === 'supabase') {
+      ui.route = route;
+      location.hash = '#/' + route;
+      pageProgress();
+      render();
+      Store.loadUsers().then(() => { if (ui.route === 'pengguna') render(); })
+        .catch((e) => toast('Gagal memuat daftar pengguna: ' + e.message, true));
+      return;
+    }
     ui.route = route;
     location.hash = '#/' + route;
     pageProgress();
@@ -2903,16 +2918,149 @@
     });
   }
 
+
+  /* ---------- menu Pengguna (Admin TU) ----------
+   * Admin mengelola nama, nomor HP/WA, role, dan aktif/nonaktif dari
+   * HP tanpa SQL Editor. Akun baru daftar sendiri di halaman login
+   * berrole Guru/Panitia, lalu Admin menaikkan rolenya di sini. */
+  function viewUsers() {
+    if (!isAdmin()) {
+      return '<h1>Pengguna</h1><div class="card empty"><span class="big">🔒</span>'
+        + 'Menu Pengguna hanya untuk Admin TU.</div>';
+    }
+    const all = Store.state.users || [];
+    const q = (ui.filters.userSearch || '').trim().toLowerCase();
+    const roleF = ui.filters.userRole || '';
+    const list = all.filter((u) =>
+      (!q || String(u.full_name || '').toLowerCase().includes(q)
+        || String(u.phone || '').includes(q))
+      && (!roleF || u.role === roleF));
+    const activeAdmins = all.filter((u) => u.role === 'admin_tu' && u.is_active !== false).length;
+    const cards = list.map((u) => {
+      const isSelf = u.id === Store.user.id;
+      const initials = String(u.full_name || '?').split(/\s+/).slice(0, 2)
+        .map((w) => w[0] || '').join('').toUpperCase();
+      const roleOpts = Object.keys(D.ROLES).map((r) =>
+        '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>'
+        + esc(D.ROLES[r]) + '</option>').join('');
+      return '<div class="card user-card' + (u.is_active === false ? ' card-inactive' : '') + '">'
+        + '<div class="user-head"><div class="avatar user-avatar">' + esc(initials) + '</div>'
+        + '<div class="user-head-main"><strong>' + esc(u.full_name || '(tanpa nama)') + '</strong>'
+        + (isSelf ? ' <span class="badge b-disetujui_tu">Anda</span>' : '')
+        + '<div class="small muted">' + esc(D.ROLES[u.role] || u.role)
+        + ' · ' + (u.is_active === false ? 'Nonaktif' : 'Aktif')
+        + (u.created_at ? ' · Bergabung ' + esc(L.fmtDateShort(u.created_at)) : '')
+        + '</div></div>'
+        + '<span class="badge ' + (u.is_active === false ? 'b-batal' : 'b-terbit') + '">'
+        + (u.is_active === false ? 'Nonaktif' : 'Aktif') + '</span></div>'
+        + '<label class="field"><span>Nama Lengkap</span>'
+        + '<input class="input" data-user-name="' + esc(u.id) + '" value="' + esc(u.full_name || '') + '"></label>'
+        + '<label class="field"><span>Nomor HP/WA</span>'
+        + '<input class="input" data-user-phone="' + esc(u.id) + '" value="' + esc(u.phone || '')
+        + '" inputmode="tel" placeholder="Contoh: 081234567890"></label>'
+        + '<div class="form-grid">'
+        + '<label class="field"><span>Role</span><select class="input" data-user-role="' + esc(u.id) + '"'
+        + (isSelf ? ' disabled' : '') + '>' + roleOpts + '</select></label>'
+        + '<label class="field"><span>Status</span><select class="input" data-user-active="' + esc(u.id) + '"'
+        + (isSelf ? ' disabled' : '') + '>'
+        + '<option value="1"' + (u.is_active !== false ? ' selected' : '') + '>Aktif</option>'
+        + '<option value="0"' + (u.is_active === false ? ' selected' : '') + '>Nonaktif</option>'
+        + '</select></label></div>'
+        + (isSelf
+          ? '<p class="muted small">Role dan status akun Anda sendiri dikunci di menu ini agar Anda tidak terkunci di luar aplikasi'
+            + (activeAdmins <= 1 ? '; Anda juga Admin TU aktif terakhir' : '') + '.</p>'
+          : '')
+        + '<button class="btn btn-gold" data-save-user="' + esc(u.id) + '">Simpan Perubahan</button>'
+        + '</div>';
+    }).join('');
+    return '<h1>Pengguna</h1>'
+      + '<p class="muted">Kelola pengguna TU SMANCAR dari HP: nama, nomor HP/WA, role, dan status aktif. '
+      + 'Perubahan role berlaku saat pengguna itu memuat ulang atau login lagi.</p>'
+      + '<div class="card user-guide"><h2 style="margin-top:0">Menambah Staff TU dari HP</h2>'
+      + '<ol class="user-steps">'
+      + '<li>Staff TU baru membuka aplikasi ini di HP-nya.</li>'
+      + '<li>Di halaman masuk, ia menekan <strong>Daftar Akun Baru</strong>, mengisi nama, email, kata sandi, dan nomor HP/WA.</li>'
+      + '<li>Akunnya langsung jadi berrole <strong>Guru/Panitia</strong>.</li>'
+      + '<li>Anda membuka menu <strong>Pengguna</strong> ini, mencari namanya, mengubah Role menjadi <strong>Staff TU</strong>, lalu menekan <strong>Simpan Perubahan</strong>.</li>'
+      + '<li>Minta Staff TU itu keluar lalu login lagi; dashboardnya langsung menjadi dashboard TU.</li>'
+      + '</ol></div>'
+      + '<div class="toolbar">'
+      + '<input class="input search-box" type="search" placeholder="Cari nama atau nomor HP…" '
+      + 'data-filter="userSearch" value="' + esc(ui.filters.userSearch) + '">'
+      + '<select class="input filter-select" data-filter="userRole">'
+      + '<option value="">Semua role</option>'
+      + Object.keys(D.ROLES).map((r) => '<option value="' + r + '"'
+        + (roleF === r ? ' selected' : '') + '>' + esc(D.ROLES[r]) + '</option>').join('')
+      + '</select><span class="muted small">' + list.length + ' dari ' + all.length + ' pengguna</span></div>'
+      + (list.length
+        ? '<div class="user-grid">' + cards + '</div>'
+        : '<div class="card empty"><span class="big">☺</span>Tidak ada pengguna yang cocok. '
+          + 'Pengguna baru muncul di sini setelah mendaftar lewat Daftar Akun Baru di halaman masuk.</div>');
+  }
+  function bindUsers(view) {
+    $$('[data-save-user]', view).forEach((btn) => btn.addEventListener('click', async () => {
+      const id = btn.dataset.saveUser;
+      const before = (Store.state.users || []).find((u) => u.id === id) || {};
+      const profile = {
+        id,
+        full_name: $('[data-user-name="' + id + '"]', view).value.trim(),
+        phone: $('[data-user-phone="' + id + '"]', view).value.trim(),
+        role: $('[data-user-role="' + id + '"]', view).value,
+        is_active: $('[data-user-active="' + id + '"]', view).value === '1'
+      };
+      if (!profile.full_name) { toast('Nama pengguna wajib diisi.', true); return; }
+      try {
+        const saved = await withBtnLoading(btn, 'Menyimpan pengguna…', () => Store.saveUser(profile));
+        if (before.role !== saved.role) {
+          toast('Role ' + saved.full_name + ' menjadi ' + D.ROLES[saved.role]
+            + '. Minta pengguna itu keluar lalu login lagi agar rolenya berlaku.');
+        } else if (before.is_active !== saved.is_active) {
+          toast(saved.full_name + (saved.is_active ? ' diaktifkan kembali.' : ' dinonaktifkan. Ia akan ditolak masuk sampai diaktifkan lagi.'));
+        } else {
+          toast('Data pengguna ' + saved.full_name + ' tersimpan.');
+        }
+        render();
+      } catch (e) { toast(e.message, true); }
+    }));
+  }
+
   /* ---------- login supabase ---------- */
   function viewLogin() {
+    const register = ui.authMode === 'register';
+    const notice = ui.authNotice
+      ? '<div class="auth-notice" role="status">' + esc(ui.authNotice) + '</div>' : '';
+    const tabs = '<div class="auth-tabs" role="tablist">'
+      + '<button type="button" data-auth-mode="login" class="' + (!register ? 'active' : '') + '">Masuk</button>'
+      + '<button type="button" data-auth-mode="register" class="' + (register ? 'active' : '') + '">Daftar Akun Baru</button>'
+      + '</div>';
+    const form = register
+      ? '<form id="register-form">'
+        + '<label class="field"><span>Nama Lengkap</span><input class="input" id="reg-name" required autocomplete="name" placeholder="Nama sesuai data sekolah"></label>'
+        + '<label class="field"><span>Email</span><input class="input" type="email" id="reg-email" required autocomplete="username" placeholder="nama@contoh.sch.id"></label>'
+        + '<label class="field"><span>Kata Sandi</span><input class="input" type="password" id="reg-password" required autocomplete="new-password" minlength="6" placeholder="Minimal 6 karakter"></label>'
+        + '<label class="field"><span>Nomor HP/WA <span class="hint">(pilihan)</span></span><input class="input" type="tel" id="reg-phone" autocomplete="tel" inputmode="tel" placeholder="Contoh: 081234567890"></label>'
+        + '<button class="btn btn-gold" style="width:100%" type="submit">Daftar Akun Baru</button>'
+        + '</form><p class="muted small">Akun baru otomatis berrole <strong>Guru/Panitia</strong>. '
+        + 'Bila Anda Staff TU, sesudah mendaftar beri tahu Admin TU agar role Anda dinaikkan menjadi Staff TU lewat menu Pengguna, lalu login lagi.</p>'
+      : '<form id="login-form">'
+        + '<label class="field"><span>Email</span><input class="input" type="email" id="login-email" required autocomplete="username"></label>'
+        + '<label class="field"><span>Kata Sandi</span><input class="input" type="password" id="login-password" required autocomplete="current-password"></label>'
+        + '<button class="btn btn-gold" style="width:100%" type="submit">Masuk</button>'
+        + '</form><p class="muted small">Belum punya akun? Tekan <strong>Daftar Akun Baru</strong> di atas. '
+        + 'Pengguna baru otomatis berrole Guru/Panitia; Admin TU menaikkan role Staff TU lewat menu Pengguna.</p>';
     return '<div class="login-wrap"><div class="login-card">'
       + '<img src="assets/logo.svg" alt="Logo SMA Negeri 1 Bancar">'
       + '<h1>TU SMANCAR</h1><p class="muted">Surat-Menyurat SMA Negeri 1 Bancar</p>'
-      + '<form id="login-form">'
-      + '<label class="field"><span>Email</span><input class="input" type="email" id="login-email" required autocomplete="username"></label>'
-      + '<label class="field"><span>Kata Sandi</span><input class="input" type="password" id="login-password" required autocomplete="current-password"></label>'
-      + '<button class="btn btn-gold" style="width:100%" type="submit">Masuk</button>'
-      + '</form><p class="muted small">Akun dibuat oleh Admin TU. Pengguna baru otomatis berrole Guru/Panitia.</p>'
+      + tabs + notice + form
+      + '</div></div>';
+  }
+  function viewInactive() {
+    return '<div class="login-wrap"><div class="login-card">'
+      + '<img src="assets/logo.svg" alt="Logo SMA Negeri 1 Bancar">'
+      + '<h1>Akun Nonaktif</h1>'
+      + '<p class="muted">Akun <strong>' + esc(Store.user.full_name || '') + '</strong> sedang dinonaktifkan, '
+      + 'jadi Anda belum dapat masuk ke dashboard. Hubungi Admin TU untuk mengaktifkan kembali akun Anda.</p>'
+      + '<button class="btn btn-gold" style="width:100%" data-action="logout-inactive">Keluar</button>'
       + '</div></div>';
   }
 
@@ -2920,8 +3068,67 @@
   function render() {
     renderShell();
     const view = $('#view');
+    if (Store.user && Store.user.is_active === false) {
+      $('#sidebar').style.display = 'none';
+      $('#bottom-nav').style.display = 'none';
+      $('#topbar').innerHTML = '';
+      view.innerHTML = viewInactive();
+      const out = $('[data-action="logout-inactive"]', view);
+      if (out) out.addEventListener('click', () => {
+        if (Store.mode === 'demo') Store.setDemoRole('guru');
+        else Store.sbLogout();
+        ui.route = 'dashboard';
+        render();
+      });
+      return;
+    }
     if (!Store.user) {
       view.innerHTML = viewLogin();
+      $$('[data-auth-mode]', view).forEach((b) => b.addEventListener('click', () => {
+        ui.authMode = b.dataset.authMode;
+        ui.authNotice = '';
+        render();
+      }));
+      const regForm = $('#register-form', view);
+      if (regForm) regForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = $('button[type="submit"]', regForm);
+        const input = {
+          full_name: $('#reg-name', regForm).value.trim(),
+          email: $('#reg-email', regForm).value.trim(),
+          password: $('#reg-password', regForm).value,
+          phone: $('#reg-phone', regForm).value.trim()
+        };
+        if (!input.full_name) { toast('Nama lengkap wajib diisi.', true); return; }
+        if (input.password.length < 6) {
+          toast('Kata sandi minimal 6 karakter.', true); return;
+        }
+        try {
+          const result = await withBtnLoading(btn, 'Membuat akun…', () => Store.sbSignUp(input));
+          ui.authNotice = '';
+          if (result.session) {
+            ui.route = 'dashboard';
+            render();
+            modal({
+              title: 'Akun Berhasil Dibuat',
+              body: '<p>Selamat datang, <strong>' + esc(input.full_name) + '</strong>. '
+                + 'Akun Anda sudah aktif berrole <strong>Guru/Panitia</strong>.</p>'
+                + '<p>Bila Anda Staff TU, beri tahu Admin TU agar role Anda dinaikkan menjadi '
+                + '<strong>Staff TU</strong> lewat menu Pengguna. Sesudah itu keluar lalu login lagi '
+                + 'agar dashboard TU tampil.</p>',
+              actions: [{ label: 'Masuk Dashboard', className: 'btn-gold' }]
+            });
+          } else {
+            ui.authMode = 'login';
+            ui.authNotice = 'Akun berhasil dibuat berrole Guru/Panitia. Silakan masuk dengan email dan kata sandi Anda. '
+              + 'Bila Anda Staff TU, beri tahu Admin TU agar role Anda dinaikkan lewat menu Pengguna.';
+            render();
+            toast('Akun berhasil dibuat. Silakan masuk.');
+          }
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
       const form = $('#login-form');
       if (form) form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -2949,7 +3156,8 @@
       detail: viewDetail,
       'surat-masuk': viewIncoming,
       'surat-masuk-detail': viewIncomingDetail,
-      pengaturan: viewSettings
+      pengaturan: viewSettings,
+      pengguna: viewUsers
     };
     view.innerHTML = (views[ui.route] || viewDashboard)();
     $$('[data-nav]', view).forEach((b) => b.addEventListener('click', () => navigate(b.dataset.nav)));
@@ -2979,6 +3187,7 @@
     if (ui.route === 'agenda') bindAgenda(view);
     if (ui.route === 'detail') bindDetail(view);
     if (ui.route === 'pengaturan') bindSettings(view);
+    if (ui.route === 'pengguna') bindUsers(view);
     if (ui.route === 'template') bindTemplates(view);
     if (ui.route === 'template-edit') bindTemplateEditor(view);
     $$('[data-delete-draft]', view).forEach((b) => b.addEventListener('click', async () => {
@@ -3008,7 +3217,7 @@
     } else if (hash.startsWith('surat/')) {
       ui.detailId = hash.slice('surat/'.length);
       ui.route = 'detail';
-    } else if (['dashboard', 'surat-saya', 'inbox', 'agenda', 'template', 'template-edit', 'pengaturan', 'surat-masuk'].includes(hash)) {
+    } else if (['dashboard', 'surat-saya', 'inbox', 'agenda', 'template', 'template-edit', 'pengaturan', 'pengguna', 'surat-masuk'].includes(hash)) {
       if (hash === 'template-edit' && !ui.templateDraft) {
         ui.route = 'template';
         return;
