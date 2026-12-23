@@ -318,7 +318,8 @@ Satu halaman untuk melihat seluruh riwayat surat:
 - Pratinjau surat
 - Catatan revisi TU
 - Riwayat perubahan status
-- PDF, DOCX, dan scan final
+- PDF, JPG, DOCX, dan scan final
+- Tanda tangan penandatangan dan stempel unit pada blok tanda tangan
 - Tombol tindakan sesuai role dan status
 
 ### 10.4 Inbox Staff TU
@@ -402,7 +403,8 @@ Entitas utama aplikasi:
 - Inbox pemeriksaan Staff TU
 - Lonceng notifikasi di header dengan badge jumlah belum dibaca: Staff TU dan Admin TU menerima pemberitahuan pengajuan surat baru serta pengajuan ulang setelah revisi; guru menerima kabar suratnya diminta revisi, disetujui TU, menunggu tanda tangan, terbit, atau dibatalkan, lengkap dengan catatan TU bila ada. Klik notifikasi membuka Detail Surat terkait sekaligus menandainya terbaca, dan tersedia tombol Tandai semua dibaca. Notifikasi diturunkan dari riwayat status surat, tanpa tabel tambahan; status terbaca disimpan lokal per pengguna
 - Buku agenda dan nomor batal
-- Unduh PDF dan DOCX
+- Unduh PDF dan JPG A4 langsung dari Detail Surat dan pratinjau wizard, selain Cetak dan DOCX
+- Unggah tanda tangan per penandatangan dan stempel per unit oleh Admin TU: PNG transparan dianjurkan, foto/scan JPG di kertas putih diterima dan latar putihnya dihapus otomatis menjadi transparan di browser dengan pratinjau sebelum/sesudah dan pengatur kekuatan; lebar gambar di surat dapat diatur dan stempel menimpa sebagian tanda tangan. Gambar tampil resmi sejak surat disetujui TU; pada draft/diajukan/revisi/batal tampil pudar berlabel pratinjau agar surat belum sah tidak terlihat sudah ditandatangani resmi. Di Mode Supabase gambar PNG tersimpan di bucket privat `surat-smancar` folder `aset/` (tulis hanya Admin TU, baca pengguna login lewat signed URL); di Mode Demo tersimpan sebagai dataURL di perangkat
 - Unggah scan final
 - Pencarian arsip dasar
 - Ekspor buku agenda ke Excel

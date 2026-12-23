@@ -156,17 +156,41 @@
         + '</tbody></table>'
       : '';
 
+    /* Tanda tangan dan stempel tampil resmi sejak surat disetujui TU.
+     * Sebelum itu (draft/diajukan/revisi/batal) gambar ditampilkan pudar
+     * berlabel pratinjau agar surat yang belum sah tidak terlihat sudah
+     * ditandatangani resmi. */
+    const signedStatuses = ['disetujui_tu', 'menunggu_tanda_tangan', 'terbit', 'terkirim', 'diarsipkan'];
+    const signedOfficial = signedStatuses.includes(letter.status);
+    const hasAssets = signatories.some((s) => s.signature_url) || unit.stamp_url;
     const signBlock = '<div class="sign-row' + (signatories.length > 1 ? ' sign-two' : '') + '">'
-      + signatories.map((s) =>
-        '<div class="sign-block">'
-        + (signatories.length === 1 ? '<div>Bancar, ' + esc(fmtDateShort(letter.letter_date)) + '</div>' : '')
-        + '<div>' + esc(s.position_label) + ',</div>'
-        + '<div class="sign-space"></div>'
-        + '<div class="sign-name">' + esc(s.person_name || '(nama penandatangan)') + '</div>'
-        + (s.rank_label ? '<div>' + esc(s.rank_label) + '</div>' : '')
-        + (s.nip ? '<div>NIP. ' + esc(s.nip) + '</div>' : '')
-        + '</div>').join('')
-      + '</div>';
+      + signatories.map((s, idx) => {
+        const stamp = idx === 0 && unit.stamp_url
+          ? '<img class="stamp-img" src="' + esc(unit.stamp_url) + '" alt="Stempel '
+            + esc(unit.name) + '" style="width:' + (unit.stamp_width || 110) + 'px">'
+          : '';
+        const signature = s.signature_url
+          ? '<img class="sign-img" src="' + esc(s.signature_url) + '" alt="Tanda tangan '
+            + esc(s.position_label) + '" style="width:' + (s.signature_width || 150) + 'px">'
+          : '';
+        const visual = (stamp || signature)
+          ? '<div class="sign-visual' + (signedOfficial ? '' : ' sign-preview') + '">'
+            + stamp + signature + '</div>'
+          : '<div class="sign-space"></div>';
+        return '<div class="sign-block">'
+          + (signatories.length === 1 ? '<div>Bancar, ' + esc(fmtDateShort(letter.letter_date)) + '</div>' : '')
+          + '<div>' + esc(s.position_label) + ',</div>'
+          + visual
+          + '<div class="sign-name">' + esc(s.person_name || '(nama penandatangan)') + '</div>'
+          + (s.rank_label ? '<div>' + esc(s.rank_label) + '</div>' : '')
+          + (s.nip ? '<div>NIP. ' + esc(s.nip) + '</div>' : '')
+          + '</div>';
+      }).join('')
+      + '</div>'
+      + (hasAssets && !signedOfficial
+        ? '<div class="sign-preview-note">Pratinjau tanda tangan dan stempel — '
+          + 'tampil resmi setelah surat disetujui Staff TU.</div>'
+        : '');
 
     let lampiranPage = '';
     if (letter.participants && letter.participants.length) {

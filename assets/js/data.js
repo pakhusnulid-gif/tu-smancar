@@ -27,7 +27,7 @@
       unit_code: '101.6.22.6',
       number_pattern: '{kode}/{nomor}/{unit}/{tahun}',
       sequence_scope: 'code', reset_period: 'yearly', sequence_padding: 3,
-      wa_number: '',
+      wa_number: '', stamp_path: null, stamp_width: 110,
       letterhead: {
         lines: ['PEMERINTAH PROVINSI JAWA TIMUR', 'DINAS PENDIDIKAN', 'SEKOLAH MENENGAH ATAS NEGERI 1 BANCAR'],
         address: 'Jalan Desa Bancar-Ngampelrejo, Bancar, Tuban 62354',
@@ -39,7 +39,7 @@
       unit_code: 'DWP.SMAN1BANCAR',
       number_pattern: '{nomor}/{unit}/{tahun}',
       sequence_scope: 'unit', reset_period: 'yearly', sequence_padding: 3,
-      wa_number: '',
+      wa_number: '', stamp_path: null, stamp_width: 110,
       letterhead: {
         lines: ['DHARMA WANITA PERSATUAN', 'DINAS PENDIDIKAN PROVINSI JAWA TIMUR', 'CABANG DINAS PENDIDIKAN WILAYAH BOJONEGORO – TUBAN', 'SEKOLAH MENENGAH ATAS NEGERI 1 BANCAR'],
         address: 'Jalan Desa Bancar-Ngampelrejo, Bancar, Tuban 62354',
@@ -51,7 +51,7 @@
       unit_code: 'OSIS.SMAN1BANCAR',
       number_pattern: '{nomor}/{kegiatan}/{unit}/{bulan_romawi}/{tahun}',
       sequence_scope: 'activity', reset_period: 'yearly', sequence_padding: 3,
-      wa_number: '',
+      wa_number: '', stamp_path: null, stamp_width: 110,
       letterhead: {
         lines: ['ORGANISASI SISWA INTRA SEKOLAH', 'SMA NEGERI 1 BANCAR'],
         address: 'Jl. Desa Bancar-Ngampelrejo, Tuban 62354',
@@ -68,10 +68,10 @@
   ];
 
   const SIGNATORIES = [
-    { id: 'ttd-kepsek', unit_slug: 'sekolah', position_label: 'Kepala SMA Negeri 1 Bancar', person_name: '', nip: '', rank_label: '', sort_order: 1 },
-    { id: 'ttd-ketua-dwp', unit_slug: 'dwp', position_label: 'Ketua DWP SMA Negeri 1 Bancar', person_name: '', nip: '', rank_label: '', sort_order: 1 },
-    { id: 'ttd-pembina-osis', unit_slug: 'osis', position_label: 'Pembina OSIS', person_name: '', nip: '', rank_label: '', sort_order: 1 },
-    { id: 'ttd-ketua-osis', unit_slug: 'osis', position_label: 'Ketua OSIS', person_name: '', nip: '', rank_label: '', sort_order: 2 }
+    { id: 'ttd-kepsek', unit_slug: 'sekolah', position_label: 'Kepala SMA Negeri 1 Bancar', person_name: '', nip: '', rank_label: '', signature_path: null, signature_width: 150, sort_order: 1 },
+    { id: 'ttd-ketua-dwp', unit_slug: 'dwp', position_label: 'Ketua DWP SMA Negeri 1 Bancar', person_name: '', nip: '', rank_label: '', signature_path: null, signature_width: 150, sort_order: 1 },
+    { id: 'ttd-pembina-osis', unit_slug: 'osis', position_label: 'Pembina OSIS', person_name: '', nip: '', rank_label: '', signature_path: null, signature_width: 150, sort_order: 1 },
+    { id: 'ttd-ketua-osis', unit_slug: 'osis', position_label: 'Ketua OSIS', person_name: '', nip: '', rank_label: '', signature_path: null, signature_width: 150, sort_order: 2 }
   ];
 
   /* Template 12 sesuai PRD (termasuk pemberitahuan internal dari contoh TU 2026). units: unit yang boleh memakai template. */

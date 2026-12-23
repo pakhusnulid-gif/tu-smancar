@@ -252,9 +252,34 @@ table.data tr.row-batal .letter-number{text-decoration:line-through}
 .event-table td{padding:1px 8px 1px 0;vertical-align:top}
 .sign-row{display:flex;justify-content:flex-end;margin-top:22px}
 .sign-row.sign-two{justify-content:space-between;gap:24px}
-.sign-block{min-width:230px}
+.sign-block{min-width:230px;position:relative}
 .sign-space{height:74px}
+.sign-visual{position:relative;height:92px}
+.sign-img{position:absolute;left:6px;bottom:2px;max-height:92px;max-width:100%}
+.stamp-img{position:absolute;left:-26px;bottom:0;max-height:96px;max-width:100%;opacity:.92}
+.sign-visual.sign-preview .sign-img,.sign-visual.sign-preview .stamp-img{opacity:.45}
+.sign-preview-note{font-size:9.5pt;font-style:italic;color:#666;text-align:right;margin-top:2px}
 .sign-name{font-weight:bold;text-decoration:underline}
+
+/* unggah tanda tangan & stempel */
+.checker{
+  background:
+    linear-gradient(45deg,#d9dee2 25%,transparent 25%,transparent 75%,#d9dee2 75%),
+    linear-gradient(45deg,#d9dee2 25%,#fff 25%,#fff 75%,#d9dee2 75%);
+  background-size:18px 18px;background-position:0 0,9px 9px;
+  border:1px solid var(--line-2);border-radius:12px;
+  min-height:120px;display:grid;place-items:center;padding:14px;text-align:center;
+}
+.checker img{max-width:100%;max-height:150px}
+.asset-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.asset-card{border:1px solid var(--line);border-radius:var(--radius);padding:16px;background:#fff}
+.asset-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.asset-actions .btn{flex:1}
+input[type="range"]{width:100%;min-height:44px;accent-color:var(--gold-dark)}
+.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.compare-grid figure{margin:0}
+.compare-grid figcaption{font-size:12.5px;font-weight:700;color:var(--blue-900);text-align:center;margin-top:6px}
+@media (max-width:560px){.compare-grid{grid-template-columns:1fr}}
 .lampiran-page{margin-top:34px;border-top:1px dashed #999;padding-top:18px}
 .lampiran-label{font-weight:bold;margin-bottom:12px}
 .participants-table{width:100%;border-collapse:collapse;margin:12px 0}

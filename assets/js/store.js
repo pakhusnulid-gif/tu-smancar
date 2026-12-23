@@ -160,6 +160,94 @@
         files: l.tu_letter_files || [],
         created_at: l.created_at, updated_at: l.updated_at
       }));
+      await this.resolveAssets();
+    },
+
+    /* ---------- aset tanda tangan & stempel ---------- */
+    /* signature_path/stamp_path berisi dataURL di Mode Demo dan jalur
+     * Storage di Mode Supabase. signature_url/stamp_url adalah dataURL
+     * siap tampil (hasil signed URL yang diunduh), agar pratinjau dan
+     * ekspor PDF/JPG tidak terhalang CORS. */
+    async resolveAssets() {
+      const targets = [];
+      this.state.units.forEach((u) => targets.push([u, 'stamp_path', 'stamp_url']));
+      this.state.signatories.forEach((s) => targets.push([s, 'signature_path', 'signature_url']));
+      await Promise.all(targets.map(async ([obj, pathKey, urlKey]) => {
+        const path = obj[pathKey];
+        if (!path) { obj[urlKey] = null; return; }
+        if (path.startsWith('data:')) { obj[urlKey] = path; return; }
+        if (this.mode !== 'supabase') { obj[urlKey] = null; return; }
+        try {
+          const signed = await this.sbFetch(
+            '/storage/v1/object/sign/surat-smancar/' + path,
+            { method: 'POST', body: { expiresIn: 3600 } });
+          const url = CFG.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1' + signed.signedURL;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('Aset tidak dapat dimuat');
+          const blob = await res.blob();
+          obj[urlKey] = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+        } catch (e) {
+          obj[urlKey] = null;
+        }
+      }));
+    },
+    async saveAsset(kind, target, dataUrl) {
+      const pathKey = kind === 'stamp' ? 'stamp_path' : 'signature_path';
+      const urlKey = kind === 'stamp' ? 'stamp_url' : 'signature_url';
+      if (this.mode === 'demo') {
+        target[pathKey] = dataUrl;
+        target[urlKey] = dataUrl;
+        this.demoSave();
+        return;
+      }
+      const path = kind === 'stamp'
+        ? 'aset/stempel/' + target.slug + '.png'
+        : 'aset/tanda-tangan/' + target.id + '.png';
+      const blob = await (await fetch(dataUrl)).blob();
+      await this.sbFetch('/storage/v1/object/surat-smancar/' + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/png', 'x-upsert': 'true' },
+        body: blob
+      });
+      const table = kind === 'stamp' ? 'tu_units' : 'tu_signatories';
+      try {
+        await this.sbFetch('/rest/v1/' + table + '?id=eq.' + target.id, {
+          method: 'PATCH', body: { [pathKey]: path }
+        });
+      } catch (e) {
+        throw new Error('Gambar terunggah, tetapi kolom ' + pathKey
+          + ' belum ada di database. Jalankan file supabase/03-tanda-tangan-stempel.sql '
+          + 'di SQL Editor Supabase, lalu unggah ulang. (' + e.message + ')');
+      }
+      target[pathKey] = path;
+      target[urlKey] = dataUrl;
+    },
+    async deleteAsset(kind, target) {
+      const pathKey = kind === 'stamp' ? 'stamp_path' : 'signature_path';
+      const urlKey = kind === 'stamp' ? 'stamp_url' : 'signature_url';
+      if (this.mode === 'demo') {
+        target[pathKey] = null;
+        target[urlKey] = null;
+        this.demoSave();
+        return;
+      }
+      const path = target[pathKey];
+      const table = kind === 'stamp' ? 'tu_units' : 'tu_signatories';
+      await this.sbFetch('/rest/v1/' + table + '?id=eq.' + target.id, {
+        method: 'PATCH', body: { [pathKey]: null }
+      });
+      if (path && !path.startsWith('data:')) {
+        try {
+          await this.sbFetch('/storage/v1/object/surat-smancar/' + path, { method: 'DELETE' });
+        } catch (e) { /* berkas yatim tidak menghalangi penghapusan */ }
+      }
+      target[pathKey] = null;
+      target[urlKey] = null;
     },
 
     /* ---------- init ---------- */
@@ -171,6 +259,7 @@
         this.state.counters = seed.counters || {};
         this.state.templates = this.clone(D.TEMPLATES);
         this.user = this.clone(D.DEMO_USERS[seed.role || 'guru']);
+        await this.resolveAssets();
         return;
       }
       this.state.templates = this.clone(D.TEMPLATES);
@@ -386,15 +475,33 @@
     async saveSettings() {
       if (this.mode === 'demo') { this.demoSave(); return; }
       for (const unit of this.state.units) {
-        await this.sbFetch('/rest/v1/tu_units?id=eq.' + unit.id, {
-          method: 'PATCH', body: { wa_number: unit.wa_number || null }
-        });
+        try {
+          await this.sbFetch('/rest/v1/tu_units?id=eq.' + unit.id, {
+            method: 'PATCH',
+            body: { wa_number: unit.wa_number || null, stamp_width: unit.stamp_width || 110 }
+          });
+        } catch (e) {
+          // Kolom stempel belum ada (SQL 03 belum dijalankan): simpan sisanya.
+          await this.sbFetch('/rest/v1/tu_units?id=eq.' + unit.id, {
+            method: 'PATCH', body: { wa_number: unit.wa_number || null }
+          });
+        }
       }
       for (const s of this.state.signatories) {
-        await this.sbFetch('/rest/v1/tu_signatories?id=eq.' + s.id, {
-          method: 'PATCH',
-          body: { person_name: s.person_name || null, nip: s.nip || null, rank_label: s.rank_label || null }
-        });
+        try {
+          await this.sbFetch('/rest/v1/tu_signatories?id=eq.' + s.id, {
+            method: 'PATCH',
+            body: {
+              person_name: s.person_name || null, nip: s.nip || null,
+              rank_label: s.rank_label || null, signature_width: s.signature_width || 150
+            }
+          });
+        } catch (e) {
+          await this.sbFetch('/rest/v1/tu_signatories?id=eq.' + s.id, {
+            method: 'PATCH',
+            body: { person_name: s.person_name || null, nip: s.nip || null, rank_label: s.rank_label || null }
+          });
+        }
       }
       for (const c of this.state.codes) {
         await this.sbFetch('/rest/v1/tu_classification_codes?id=eq.' + c.id, {

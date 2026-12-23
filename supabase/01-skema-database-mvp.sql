@@ -52,6 +52,10 @@ create table if not exists public.tu_units (
   -- Nomor WA tujuan konfirmasi pengajuan untuk unit ini,
   -- diisi Admin TU. Format bebas, aplikasi menormalkan ke 62...
   wa_number text,
+  -- Gambar stempel PNG transparan di bucket surat-smancar:
+  -- aset/stempel/<slug-unit>.png, lebar tampil di surat (px).
+  stamp_path text,
+  stamp_width integer not null default 110,
   -- Token pola: {kode} {kegiatan} {unit} {nomor} {bulan_romawi} {bulan} {tahun}
   number_pattern text not null,
   -- Urutan nomor dihitung per apa:
@@ -94,6 +98,10 @@ create table if not exists public.tu_signatories (
   person_name text,
   nip text,
   rank_label text,
+  -- Gambar tanda tangan PNG transparan di bucket surat-smancar:
+  -- aset/tanda-tangan/<id>.png, lebar tampil di surat (px).
+  signature_path text,
+  signature_width integer not null default 150,
   sort_order integer not null default 1,
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
@@ -1109,6 +1117,55 @@ create policy tu_storage_delete on storage.objects
   using (
     bucket_id = 'surat-smancar'
     and public.tu_is_staff()
+  );
+
+-- Kolom tanda tangan/stempel untuk database yang dibuat dari
+-- versi sebelumnya (setara 03-tanda-tangan-stempel.sql).
+alter table public.tu_signatories
+  add column if not exists signature_path text;
+alter table public.tu_signatories
+  add column if not exists signature_width integer not null default 150;
+alter table public.tu_units
+  add column if not exists stamp_path text;
+alter table public.tu_units
+  add column if not exists stamp_width integer not null default 110;
+
+-- Aset tanda tangan/stempel: baca pengguna login, tulis Admin TU.
+drop policy if exists tu_storage_aset_select on storage.objects;
+create policy tu_storage_aset_select on storage.objects
+  for select to authenticated
+  using (bucket_id = 'surat-smancar' and name like 'aset/%');
+
+drop policy if exists tu_storage_aset_insert on storage.objects;
+create policy tu_storage_aset_insert on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'surat-smancar'
+    and name like 'aset/%'
+    and public.tu_is_admin()
+  );
+
+drop policy if exists tu_storage_aset_update on storage.objects;
+create policy tu_storage_aset_update on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'surat-smancar'
+    and name like 'aset/%'
+    and public.tu_is_admin()
+  )
+  with check (
+    bucket_id = 'surat-smancar'
+    and name like 'aset/%'
+    and public.tu_is_admin()
+  );
+
+drop policy if exists tu_storage_aset_delete on storage.objects;
+create policy tu_storage_aset_delete on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'surat-smancar'
+    and name like 'aset/%'
+    and public.tu_is_admin()
   );
 
 -- ------------------------------------------------------------

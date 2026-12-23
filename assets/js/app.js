@@ -4,6 +4,7 @@
   const D = window.TU_DATA;
   const Store = window.TU_STORE;
   const L = window.TU_LETTER;
+  const A = window.TU_ASSETS;
   const esc = L.esc;
 
   const ui = {
@@ -634,7 +635,10 @@
       body = '<h2>Pratinjau Surat</h2>'
         + '<p class="muted">Periksa isi surat. Nomor resmi terkunci otomatis saat Anda menekan '
         + '<strong>Ajukan &amp; Kunci Nomor</strong>.</p>'
-        + '<div class="preview-wrap">' + L.previewHTML(l, Store) + '</div>';
+        + '<div class="preview-wrap">' + L.previewHTML(l, Store) + '</div>'
+        + '<div class="toolbar"><span class="muted small">Unduh pratinjau ini:</span>'
+        + '<button class="btn btn-blue btn-sm" data-action="export-pdf">Unduh PDF</button>'
+        + '<button class="btn btn-blue btn-sm" data-action="export-jpg">Unduh JPG</button></div>';
     }
 
     return '<h1>' + (l.number_full ? 'Revisi Surat' : 'Buat Surat') + '</h1>'
@@ -655,6 +659,7 @@
   }
 
   function bindWizard(root) {
+    bindExportButtons(root, () => readWizardForm());
     $$('[data-unit]', root).forEach((b) => b.addEventListener('click', () => {
       readWizardForm();
       ui.wizard.letter.unit_slug = b.dataset.unit;
@@ -846,7 +851,7 @@
 
   /* ---------- template ---------- */
   function viewTemplates() {
-    return '<h1>Template Surat</h1><p class="muted">Sebelas template awal sesuai kebutuhan surat SMA Negeri 1 Bancar. Klik template untuk langsung membuat surat.</p>'
+    return '<h1>Template Surat</h1><p class="muted">Dua belas template awal sesuai kebutuhan surat SMA Negeri 1 Bancar. Klik template untuk langsung membuat surat.</p>'
       + '<div class="choice-grid" style="margin-top:16px">'
       + Store.state.templates.map((t) =>
         '<button class="choice" data-use-template="' + t.slug + '">'
@@ -897,7 +902,9 @@
     if (isStaff() && ['perlu_revisi', 'disetujui_tu', 'batal', 'terbit'].includes(l.status)) {
       actions += '<button class="btn btn-wa" data-wa="guru">Kabari Guru via WA</button>';
     }
-    actions += '<button class="btn btn-outline" data-action="print">Cetak / PDF</button>'
+    actions += '<button class="btn btn-blue" data-action="export-pdf">Unduh PDF</button>'
+      + '<button class="btn btn-blue" data-action="export-jpg">Unduh JPG</button>'
+      + '<button class="btn btn-outline" data-action="print">Cetak</button>'
       + '<button class="btn btn-outline" data-action="docx">Unduh DOCX</button>'
       + '<button class="btn btn-outline" data-action="duplicate">Duplikat Jadi Draft</button>';
     if (isStaff() && ['menunggu_tanda_tangan', 'terbit', 'terkirim'].includes(l.status)) {
@@ -981,6 +988,31 @@
     }
   }
 
+  function bindExportButtons(root, getLetter) {
+    const run = async (btn, kind) => {
+      const letter = getLetter();
+      const label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Menyiapkan…';
+      try {
+        const blob = kind === 'pdf'
+          ? await A.exportPdf(letter, Store)
+          : await A.exportJpg(letter, Store);
+        downloadBlob(blob, A.exportFileName(letter, kind));
+        toast('Surat diunduh sebagai ' + kind.toUpperCase() + '.');
+      } catch (e) {
+        toast(e.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = label;
+      }
+    };
+    const pdfBtn = $('[data-action="export-pdf"]', root);
+    if (pdfBtn) pdfBtn.addEventListener('click', () => run(pdfBtn, 'pdf'));
+    const jpgBtn = $('[data-action="export-jpg"]', root);
+    if (jpgBtn) jpgBtn.addEventListener('click', () => run(jpgBtn, 'jpg'));
+  }
+
   function bindDetail(root) {
     const l = Store.letterById(ui.detailId);
     if (!l) return;
@@ -1012,6 +1044,7 @@
       $('#print-area').innerHTML = L.previewHTML(l, Store);
       window.print();
     });
+    bindExportButtons(root, () => l);
     const docxBtn = $('[data-action="docx"]', root);
     if (docxBtn) docxBtn.addEventListener('click', () => {
       const name = (l.number_full || 'draft-surat').replace(/[^\w.-]+/g, '-') + '.docx';
@@ -1051,11 +1084,64 @@
   }
 
   /* ---------- pengaturan admin ---------- */
+  function assetCard(kind, target, title, subtitle) {
+    const url = kind === 'stamp' ? target.stamp_url : target.signature_url;
+    const width = kind === 'stamp' ? (target.stamp_width || 110) : (target.signature_width || 150);
+    const min = kind === 'stamp' ? 60 : 80;
+    const max = kind === 'stamp' ? 180 : 220;
+    const key = kind + ':' + target.id;
+    return '<div class="asset-card"><h3>' + esc(title) + '</h3>'
+      + '<p class="muted small">' + esc(subtitle) + '</p>'
+      + '<div class="checker">'
+      + (url
+        ? '<img src="' + esc(url) + '" alt="' + esc(title) + '" data-asset-preview="' + esc(key)
+          + '" style="width:' + width + 'px">'
+        : '<span class="muted small">Belum diunggah.<br>Surat tampil dengan ruang tanda tangan kosong.</span>')
+      + '</div>'
+      + '<label class="field" style="margin-top:12px"><span>Lebar di surat: '
+      + '<span data-asset-width-label="' + esc(key) + '">' + width + '</span> px</span>'
+      + '<input type="range" min="' + min + '" max="' + max + '" step="2" value="' + width
+      + '" data-asset-width="' + esc(key) + '" aria-label="Lebar ' + esc(title) + ' di surat"></label>'
+      + '<div class="asset-actions">'
+      + '<label class="btn btn-gold" style="margin:0">' + (url ? 'Ganti Gambar' : 'Unggah Gambar')
+      + '<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-asset-file="'
+      + esc(key) + '"></label>'
+      + (url
+        ? '<button class="btn btn-danger" data-asset-delete="' + esc(key) + '">Hapus</button>'
+        : '')
+      + '</div></div>';
+  }
+  function assetTarget(key) {
+    const [kind, id] = key.split(':');
+    const target = kind === 'stamp'
+      ? Store.state.units.find((u) => u.id === id)
+      : Store.state.signatories.find((s) => s.id === id);
+    return { kind, target };
+  }
   function viewSettings() {
     return '<h1>Pengaturan Admin</h1>'
-      + '<p class="muted">Nomor WhatsApp TU per unit, nama penandatangan, dan label kode klasifikasi. '
+      + '<p class="muted">Nomor WhatsApp TU per unit, nama penandatangan, tanda tangan, stempel, dan label kode klasifikasi. '
       + (Store.mode === 'demo' ? 'Di Mode Demo perubahan tersimpan di perangkat ini.' : 'Perubahan tersimpan ke database Supabase.')
       + '</p>'
+      + '<div class="card" style="margin-bottom:16px"><h2>Tanda Tangan dan Stempel</h2>'
+      + '<p class="muted small">Paling bagus memakai <strong>PNG transparan</strong>. '
+      + 'Foto atau scan tanda tangan/stempel di <strong>kertas putih</strong> (JPG biasa) juga bisa: '
+      + 'aplikasi menghapus latar putihnya secara otomatis menjadi transparan. '
+      + 'Latar berwarna atau bercorak hasilnya kurang bersih, jadi gunakan kertas putih polos '
+      + 'dengan pencahayaan merata. Tanda tangan dan stempel tampil resmi pada surat yang sudah '
+      + 'disetujui Staff TU; sebelumnya tampil pudar berlabel pratinjau.</p>'
+      + '<h3 style="margin-top:16px">Tanda Tangan per Penandatangan</h3>'
+      + '<div class="asset-grid">'
+      + Store.state.signatories.map((s) => assetCard('signature', s,
+        s.position_label,
+        'Unit ' + s.unit_slug.toUpperCase() + (s.person_name ? ' · ' + s.person_name : ''))).join('')
+      + '</div>'
+      + '<h3 style="margin-top:20px">Stempel per Unit Penerbit</h3>'
+      + '<div class="asset-grid">'
+      + Store.state.units.map((u) => assetCard('stamp', u,
+        'Stempel Unit ' + u.name,
+        'Menimpa sebagian tanda tangan seperti praktik surat resmi.')).join('')
+      + '</div></div>'
       + '<div class="card" style="margin-bottom:16px"><h2>Nomor WhatsApp TU per Unit</h2>'
       + '<p class="muted small">Tujuan tombol Kirim Konfirmasi ke WA TU. Format bebas, misalnya 0812xxxxxxx; aplikasi menormalkannya menjadi 62.</p>'
       + Store.state.units.map((u) =>
@@ -1079,7 +1165,112 @@
       + '</div>'
       + '<button class="btn btn-gold" data-action="save-settings">Simpan Pengaturan</button>';
   }
+  /* Editor unggahan: pratinjau sebelum/sesudah penghapusan latar putih. */
+  async function openAssetEditor(kind, target, file) {
+    let prepared;
+    try {
+      prepared = await A.prepareUpload(file);
+    } catch (e) {
+      toast(e.message, true);
+      return;
+    }
+    const title = kind === 'stamp'
+      ? 'Stempel Unit ' + target.name
+      : 'Tanda Tangan ' + target.position_label;
+    let threshold = 242;
+    let processedUrl = prepared.process(threshold);
+    const root = $('#modal-root');
+    root.innerHTML = '<div class="modal-scrim"><div class="modal" role="dialog" aria-modal="true" style="max-width:640px">'
+      + '<h2>' + esc(title) + '</h2>'
+      + (prepared.alreadyTransparent
+        ? '<p class="muted small">Gambar ini sudah transparan, jadi dapat langsung dipakai apa adanya. '
+          + 'Hasil penghapusan latar di sebelah kanan hanya bila masih ada sisa latar terang.</p>'
+        : '<p class="muted small">Aplikasi menghapus latar putih gambar ini menjadi transparan. '
+          + 'Geser pengatur di bawah bila tinta ikut memudar atau latar masih tersisa, '
+          + 'lalu pilih hasil yang paling bersih di atas kotak-kotak.</p>')
+      + '<div class="compare-grid">'
+      + '<figure><div class="checker"><img id="asset-original" src="' + prepared.originalDataUrl
+      + '" alt="Gambar asli"></div><figcaption>Gambar asli</figcaption></figure>'
+      + '<figure><div class="checker"><img id="asset-processed" src="' + processedUrl
+      + '" alt="Hasil latar dihapus"></div><figcaption>Latar putih dihapus</figcaption></figure>'
+      + '</div>'
+      + '<label class="field"><span>Kekuatan menghapus latar: '
+      + '<span id="asset-threshold-label">' + threshold + '</span></span>'
+      + '<input type="range" id="asset-threshold" min="170" max="255" step="1" value="'
+      + threshold + '">'
+      + '<span class="hint">Geser ke kanan bila latar masih terlihat, ke kiri bila tinta ikut hilang.</span></label>'
+      + '<div class="modal-actions">'
+      + '<button class="btn btn-gold" id="asset-use-processed">Pakai Hasil Latar Dihapus</button>'
+      + '<button class="btn btn-outline" id="asset-use-original">Pakai Gambar Asli</button>'
+      + '<button class="btn btn-outline" id="asset-cancel">Batal</button>'
+      + '</div></div></div>';
+    const slider = $('#asset-threshold');
+    slider.addEventListener('input', () => {
+      threshold = Number(slider.value);
+      $('#asset-threshold-label').textContent = threshold;
+      processedUrl = prepared.process(threshold);
+      $('#asset-processed').src = processedUrl;
+    });
+    const save = async (dataUrl) => {
+      try {
+        await Store.saveAsset(kind, target, dataUrl);
+        closeModal();
+        render();
+        toast(title + ' tersimpan dan akan tampil pada surat yang disetujui TU.');
+      } catch (e) {
+        toast(e.message, true);
+      }
+    };
+    $('#asset-use-processed').addEventListener('click', () => save(processedUrl));
+    $('#asset-use-original').addEventListener('click', () => save(prepared.originalDataUrl));
+    $('#asset-cancel').addEventListener('click', closeModal);
+  }
+
   function bindSettings(root) {
+    $$('[data-asset-file]', root).forEach((input) => {
+      input.addEventListener('change', () => {
+        if (!input.files.length) return;
+        const { kind, target } = assetTarget(input.dataset.assetFile);
+        if (target) openAssetEditor(kind, target, input.files[0]);
+        input.value = '';
+      });
+    });
+    $$('[data-asset-delete]', root).forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const { kind, target } = assetTarget(btn.dataset.assetDelete);
+        if (!target) return;
+        try {
+          await Store.deleteAsset(kind, target);
+          render();
+          toast('Gambar dihapus. Surat kembali tampil dengan ruang tanda tangan kosong.');
+        } catch (e) {
+          toast(e.message, true);
+        }
+      });
+    });
+    $$('[data-asset-width]', root).forEach((input) => {
+      input.addEventListener('input', () => {
+        const { kind, target } = assetTarget(input.dataset.assetWidth);
+        if (!target) return;
+        const width = Number(input.value);
+        if (kind === 'stamp') target.stamp_width = width;
+        else target.signature_width = width;
+        const label = $('[data-asset-width-label="' + input.dataset.assetWidth + '"]', root);
+        if (label) label.textContent = width;
+        const preview = $('[data-asset-preview="' + input.dataset.assetWidth + '"]', root);
+        if (preview) preview.style.width = width + 'px';
+        if (Store.mode === 'demo') Store.demoSave();
+      });
+      input.addEventListener('change', async () => {
+        if (Store.mode === 'demo') return;
+        try {
+          await Store.saveSettings();
+          toast('Lebar gambar di surat tersimpan.');
+        } catch (e) {
+          toast(e.message, true);
+        }
+      });
+    });
     const btn = $('[data-action="save-settings"]', root);
     if (!btn) return;
     btn.addEventListener('click', async () => {

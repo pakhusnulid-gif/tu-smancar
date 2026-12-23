@@ -15,7 +15,8 @@ Aplikasi web pengajuan dan administrasi surat untuk **SMA Negeri 1 Bancar** deng
 - Inbox Staff TU, Detail Surat dengan riwayat status dan catatan revisi, Buku Agenda dengan filter unit/status/pencarian dan ekspor CSV untuk Excel
 - Lonceng notifikasi di header dengan badge jumlah belum dibaca: Staff TU/Admin TU menerima pemberitahuan pengajuan baru dan pengajuan ulang setelah revisi; guru menerima kabar suratnya diminta revisi, disetujui, menunggu tanda tangan, terbit, atau dibatalkan. Klik notifikasi membuka Detail Surat terkait; ada tombol Tandai semua dibaca. Notifikasi diturunkan dari riwayat status surat, tanpa tabel tambahan
 - Tombol konfirmasi WhatsApp dengan teks formal terisi otomatis (prefilled): guru mengirim konfirmasi ke WA TU setelah mengajukan, Staff TU mengabari guru setelah memutuskan. Tanpa WhatsApp Business Platform dan tanpa gateway berbayar
-- Cetak/PDF lewat print stylesheet A4 bersih dan unduh DOCX
+- Tanda tangan penandatangan dan stempel unit dapat diunggah Admin TU di Pengaturan Admin. Paling bagus PNG transparan; foto/scan di kertas putih (JPG biasa) juga bisa karena aplikasi menghapus latar putihnya menjadi transparan secara otomatis, dengan pratinjau sebelum/sesudah dan pengatur kekuatan. Lebar gambar di surat dapat diatur, stempel menimpa sebagian tanda tangan seperti praktik surat resmi. Gambar tampil resmi sejak surat disetujui TU; sebelumnya tampil pudar berlabel pratinjau
+- Ekspor surat langsung sebagai PDF dan JPG A4 (sekitar 192 dpi) dari Detail Surat dan pratinjau wizard, selain Cetak dan unduh DOCX
 - PWA yang dapat dipasang di layar utama HP (manifest, ikon logo sekolah, tombol Pasang Aplikasi, service worker app shell) dan wajib responsif di HP: bottom navigation, sidebar drawer, tabel menjadi kartu, formulir satu kolom, pratinjau A4 pas lebar layar
 
 ## Status penerapan
@@ -23,7 +24,8 @@ Aplikasi web pengajuan dan administrasi surat untuk **SMA Negeri 1 Bancar** deng
 - Database Supabase **sudah live**: skema `supabase/01-skema-database-mvp.sql` sudah dijalankan dengan hasil verifikasi `units = 3`, `templates = 11`, `classification_codes = 3`, `signatories = 4`, `storage_bucket = 1`.
 - Admin TU pertama (`admin@smancar.sch.id`, role `admin_tu`) sudah dibuat.
 - `assets/js/config.js` sudah terisi URL dan publishable key project Supabase sekolah, sehingga aplikasi langsung berjalan dalam **Mode Supabase** dan menampilkan layar login email/kata sandi.
-- Langkah berikutnya: deploy ke Cloudflare Pages, login sebagai Admin TU, lalu isi nomor WhatsApp TU per unit, nama penandatangan, label kode klasifikasi, dan nomor awal migrasi dari buku agenda manual.
+- Pembaruan contoh surat TU 2026 (`supabase/02-pembaruan-contoh-terbaru.sql`, template Pemberitahuan Kegiatan Internal + kode 400.3.8) dan pembaruan tanda tangan/stempel (`supabase/03-tanda-tangan-stempel.sql`) perlu dijalankan sekali di SQL Editor Supabase; keduanya idempoten dan berdiri sendiri.
+- Langkah berikutnya: deploy ke Cloudflare Pages, login sebagai Admin TU, lalu isi nomor WhatsApp TU per unit, nama penandatangan, unggah tanda tangan dan stempel, label kode klasifikasi, dan nomor awal migrasi dari buku agenda manual.
 
 ## Dua mode data
 

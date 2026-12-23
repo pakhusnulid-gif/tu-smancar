@@ -1,5 +1,5 @@
 /* TU SMANCAR service worker — cache app shell, network-first untuk navigasi. */
-const CACHE = 'tu-smancar-v4';
+const CACHE = 'tu-smancar-v5';
 const APP_SHELL = [
   './',
   './index.html',
@@ -10,6 +10,8 @@ const APP_SHELL = [
   './assets/js/data.js',
   './assets/js/store.js',
   './assets/js/letter.js',
+  './assets/js/assets.js',
+  './assets/js/vendor/html2canvas.min.js',
   './assets/js/app.js',
   './assets/js/pwa.js',
   './assets/logo.svg',
