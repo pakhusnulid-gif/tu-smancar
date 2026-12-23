@@ -192,6 +192,7 @@ Template awal diambil dari contoh surat yang benar-benar dipakai client.
 | 9 | Ucapan Terima Kasih | Sekolah | Penerima, kegiatan yang telah berlangsung |
 | 10 | Permohonan Pemateri/Narasumber | OSIS/Sekolah | Pemateri, kegiatan, waktu, tempat, lampiran jadwal |
 | 11 | Surat Umum Terstruktur | Semua unit | Perihal, penerima, isi pembuka, isi utama, penutup |
+| 12 | Pemberitahuan Kegiatan Internal | Sekolah | Kode 400.3.8; penerima Dewan Guru dan Staf TAS, hari/tanggal, waktu, tempat, acara, keterangan ketentuan pakaian/kehadiran (dari contoh TU 2026: rapat dinas, upacara hari besar, purna siswa, buka puasa bersama) |
 
 ### Prinsip formulir template
 
@@ -396,7 +397,7 @@ Entitas utama aplikasi:
 - Kop dan pola nomor per unit
 - Penguncian nomor saat pengajuan
 - Wizard buat surat dengan pratinjau A4
-- 10–11 template awal
+- 12 template awal
 - Workflow Draft → Diajukan → Perlu Revisi → Disetujui → Terbit → Diarsipkan
 - Inbox pemeriksaan Staff TU
 - Lonceng notifikasi di header dengan badge jumlah belum dibaca: Staff TU dan Admin TU menerima pemberitahuan pengajuan surat baru serta pengajuan ulang setelah revisi; guru menerima kabar suratnya diminta revisi, disetujui TU, menunggu tanda tangan, terbit, atau dibatalkan, lengkap dengan catatan TU bila ada. Klik notifikasi membuka Detail Surat terkait sekaligus menandainya terbaca, dan tersedia tombol Tandai semua dibaca. Notifikasi diturunkan dari riwayat status surat, tanpa tabel tambahan; status terbaca disimpan lokal per pengguna

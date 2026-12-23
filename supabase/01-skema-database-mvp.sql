@@ -1163,7 +1163,8 @@ from public.tu_units u
 join (values
   ('005', 'Undangan dan permohonan kegiatan (label resmi menunggu konfirmasi TU)'),
   ('400.3', 'Rekomendasi (label resmi menunggu konfirmasi TU)'),
-  ('420', 'Keterangan (label resmi menunggu konfirmasi TU)')
+  ('420', 'Keterangan (label resmi menunggu konfirmasi TU)'),
+  ('400.3.8', 'Pemberitahuan kegiatan internal (label resmi menunggu konfirmasi TU)')
 ) as v(code, label) on true
 where u.slug = 'sekolah'
 on conflict (unit_id, code) do nothing;
@@ -1203,6 +1204,8 @@ join (values
    'Memberikan rekomendasi siswa mengikuti lomba atau kegiatan.', true, 7),
   ('sekolah', 'ucapan-terima-kasih', 'Ucapan Terima Kasih',
    'Mengucapkan terima kasih atas dukungan kegiatan.', false, 8),
+  ('sekolah', 'pemberitahuan-kegiatan-internal', 'Pemberitahuan Kegiatan Internal',
+   'Memberitahukan rapat dinas, upacara hari besar, purna siswa, dan kegiatan internal kepada Dewan Guru dan Staf TAS.', false, 9),
   ('dwp', 'pernyataan-anggota-dwp', 'Surat Pernyataan Anggota DWP',
    'Menyatakan daftar nama adalah anggota DWP, dengan lampiran peserta.', true, 1),
   ('dwp', 'undangan-dwp', 'Undangan DWP',
@@ -1215,8 +1218,8 @@ on conflict (unit_id, slug) do nothing;
 
 -- ------------------------------------------------------------
 -- 13. VERIFIKASI AKHIR
--- Tanda berhasil: units = 3, templates = 11,
--- classification_codes = 3, signatories = 4.
+-- Tanda berhasil: units = 3, templates = 12,
+-- classification_codes = 4, signatories = 4.
 -- ------------------------------------------------------------
 
 select

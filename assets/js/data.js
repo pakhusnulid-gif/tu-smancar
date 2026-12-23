@@ -63,7 +63,8 @@
   const CODES = [
     { id: 'kode-005', unit_slug: 'sekolah', code: '005', label: 'Undangan dan permohonan kegiatan' },
     { id: 'kode-4003', unit_slug: 'sekolah', code: '400.3', label: 'Rekomendasi' },
-    { id: 'kode-420', unit_slug: 'sekolah', code: '420', label: 'Keterangan' }
+    { id: 'kode-420', unit_slug: 'sekolah', code: '420', label: 'Keterangan' },
+    { id: 'kode-40038', unit_slug: 'sekolah', code: '400.3.8', label: 'Pemberitahuan kegiatan internal' }
   ];
 
   const SIGNATORIES = [
@@ -73,7 +74,7 @@
     { id: 'ttd-ketua-osis', unit_slug: 'osis', position_label: 'Ketua OSIS', person_name: '', nip: '', rank_label: '', sort_order: 2 }
   ];
 
-  /* Template 11 sesuai PRD. units: unit yang boleh memakai template. */
+  /* Template 12 sesuai PRD (termasuk pemberitahuan internal dari contoh TU 2026). units: unit yang boleh memakai template. */
   const TEMPLATES = [
     { slug: 'permohonan-peminjaman', name: 'Permohonan Peminjaman Alat/Tempat', units: ['sekolah'], code: '005', requires_participants: false, extra_label: 'Alat/tempat yang dipinjam', description: 'Memohon peminjaman alat atau izin pemakaian tempat untuk kegiatan.' },
     { slug: 'permohonan-dispensasi', name: 'Permohonan Dispensasi', units: ['sekolah'], code: '005', requires_participants: false, extra_label: 'Nama yang dimohonkan dispensasi', description: 'Memohon izin/dispensasi kehadiran guru atau siswa.' },
@@ -85,6 +86,7 @@
     { slug: 'pernyataan-anggota-dwp', name: 'Surat Pernyataan Anggota DWP', units: ['dwp'], code: '', requires_participants: true, extra_label: 'Keperluan pernyataan', description: 'Menyatakan daftar nama adalah anggota DWP, dengan lampiran peserta.', titled: true },
     { slug: 'ucapan-terima-kasih', name: 'Ucapan Terima Kasih', units: ['sekolah'], code: '005', requires_participants: false, extra_label: 'Dukungan yang diberikan', description: 'Mengucapkan terima kasih atas dukungan kegiatan.' },
     { slug: 'permohonan-pemateri', name: 'Permohonan Pemateri/Narasumber', units: ['osis', 'sekolah'], code: '005', requires_participants: false, extra_label: 'Materi yang dimohonkan', description: 'Memohon kesediaan menjadi pemateri kegiatan.' },
+    { slug: 'pemberitahuan-kegiatan-internal', name: 'Pemberitahuan Kegiatan Internal', units: ['sekolah'], code: '400.3.8', requires_participants: false, extra_label: 'Keterangan (ketentuan kehadiran/pakaian)', description: 'Memberitahukan rapat dinas, upacara hari besar, purna siswa, dan kegiatan internal kepada Dewan Guru dan Staf TAS.' },
     { slug: 'surat-umum', name: 'Surat Umum Terstruktur', units: ['sekolah', 'dwp', 'osis'], code: '005', requires_participants: false, extra_label: 'Isi utama surat', description: 'Surat umum dengan pembuka, isi utama, dan penutup terstruktur.' }
   ];
 

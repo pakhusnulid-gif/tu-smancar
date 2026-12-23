@@ -9,7 +9,7 @@ Aplikasi web pengajuan dan administrasi surat untuk **SMA Negeri 1 Bancar** deng
 - Dashboard per role (Guru/Panitia, Staff TU, Admin TU)
 - Wizard Buat Surat 4 langkah: Jenis Surat → Isi Surat → Lampiran → Pratinjau A4 berkop
 - Unit penerbit Sekolah, DWP, dan OSIS dengan kop, pola nomor, dan penandatangan masing-masing
-- 11 template awal: peminjaman alat/tempat, dispensasi, undangan, surat tugas, keterangan guru aktif, keterangan kelakuan baik, rekomendasi lomba, pernyataan anggota DWP, ucapan terima kasih, permohonan pemateri, dan surat umum terstruktur
+- 12 template awal: peminjaman alat/tempat, dispensasi, undangan, surat tugas, keterangan guru aktif, keterangan kelakuan baik, rekomendasi lomba, pernyataan anggota DWP, ucapan terima kasih, permohonan pemateri, pemberitahuan kegiatan internal (kode 400.3.8, dari contoh surat TU 2026), dan surat umum terstruktur
 - Penomoran terkunci saat pengajuan: Sekolah `kode/nomor/101.6.22.6/tahun`, DWP `nomor/DWP.SMAN1BANCAR/tahun`, OSIS `nomor/kegiatan/OSIS.SMAN1BANCAR/bulan Romawi/tahun`
 - Alur status: Draft → Diajukan → Perlu Revisi (nomor tetap sama) → Disetujui TU → Menunggu Tanda Tangan → Terbit → Terkirim → Diarsipkan; Batal wajib alasan dan nomor tidak dipakai ulang
 - Inbox Staff TU, Detail Surat dengan riwayat status dan catatan revisi, Buku Agenda dengan filter unit/status/pencarian dan ekspor CSV untuk Excel
@@ -64,7 +64,8 @@ Langkah 1–6 di bawah **sudah selesai** untuk project TU SMANCAR saat ini; dica
 
 1. Buat project Supabase khusus TU SMANCAR.
 2. Buka **SQL Editor → New query**, tempel seluruh isi `supabase/01-skema-database-mvp.sql`, lalu **Run**.
-3. Tanda berhasil: query verifikasi terakhir menghasilkan `units = 3`, `templates = 11`, `classification_codes = 3`, `signatories = 4`, `storage_bucket = 1`.
+3. Tanda berhasil: query verifikasi terakhir menghasilkan `units = 3`, `templates = 12`, `classification_codes = 4`, `signatories = 4`, `storage_bucket = 1`.
+4. Database yang sudah terlanjur jalan dengan skema versi sebelumnya cukup menjalankan `supabase/02-pembaruan-contoh-terbaru.sql` (idempoten) untuk menambah kode 400.3.8 dan template Pemberitahuan Kegiatan Internal; tanda berhasilnya `templates = 12`, `classification_codes = 4`.
 4. Isi `assets/js/config.js` dengan URL dan anon key project tersebut, lalu deploy ulang.
 5. Daftar sebagai pengguna pertama lewat halaman login/Auth. Pengguna baru otomatis berrole Guru/Panitia.
 6. Jadikan Admin TU pertama lewat SQL Editor, mengganti alamat emailnya:

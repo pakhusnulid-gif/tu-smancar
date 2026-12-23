@@ -56,6 +56,10 @@
         'Berdasarkan ' + (extra || 'program kerja sekolah') + ', kami mengundang Bapak/Ibu untuk menghadiri kegiatan ' + activity + ' yang akan dilaksanakan pada waktu dan tempat sebagaimana tersebut di bawah ini.',
         'Mengingat pentingnya kegiatan tersebut, kami mohon kehadiran Bapak/Ibu tepat pada waktunya.'
       ];
+    } else if (slug === 'pemberitahuan-kegiatan-internal') {
+      paras = [
+        'Mengharap dengan hormat kehadiran Saudara (i) ' + (letter.recipient_name || 'Dewan Guru dan Staf TAS') + ' SMA Negeri 1 Bancar pada:'
+      ];
     } else if (slug === 'surat-tugas') {
       paras = [
         'Yang bertanda tangan di bawah ini memberikan tugas kepada nama-nama yang tercantum pada lampiran surat ini untuk melaksanakan ' + (extra || activity) + '.',
@@ -102,7 +106,9 @@
     }
     const closing = slug.indexOf('keterangan') === 0 || slug === 'pernyataan-anggota-dwp'
       ? null
-      : 'Demikian surat ini kami sampaikan. Atas perhatian dan perkenan Bapak/Ibu, kami mengucapkan terima kasih.';
+      : slug === 'pemberitahuan-kegiatan-internal'
+        ? 'Demikian atas kehadiran Saudara (i) disampaikan terima kasih.'
+        : 'Demikian surat ini kami sampaikan. Atas perhatian dan perkenan Bapak/Ibu, kami mengucapkan terima kasih.';
     return { opening, paras, closing };
   }
 
@@ -113,7 +119,7 @@
     const lh = unit.letterhead || { lines: [], address: '', contact: '' };
     const body = bodyParagraphs(letter, template);
     const lampiran = letter.participants && letter.participants.length
-      ? '1 (satu) berkas' : '--';
+      ? '1 (satu) berkas' : '-';
     const kopLogo = letter.unit_slug === 'sekolah'
       ? '<img class="kop-logo" src="assets/logo.svg" alt="Logo SMA Negeri 1 Bancar">' : '';
     const head = '<div class="kop">' + kopLogo + '<div class="kop-text">'
@@ -132,7 +138,7 @@
         + '<td class="meta-date">Bancar, ' + esc(fmtDateShort(letter.letter_date)) + '</td></tr>'
         + '<tr><td>Sifat</td><td>:</td><td>Penting</td><td></td></tr>'
         + '<tr><td>Lampiran</td><td>:</td><td>' + lampiran + '</td><td></td></tr>'
-        + '<tr><td>Perihal</td><td>:</td><td><strong>' + esc(letter.subject || '-') + '</strong></td><td></td></tr>'
+        + '<tr><td>' + (letter.template_slug === 'pemberitahuan-kegiatan-internal' ? 'Hal' : 'Perihal') + '</td><td>:</td><td><strong>' + esc(letter.subject || '-') + '</strong></td><td></td></tr>'
         + '</tbody></table>'
         + '<div class="letter-recipient">Yth. ' + esc(letter.recipient_name || 'Bapak/Ibu Penerima')
         + '<br>di<br><span class="indent">tempat</span></div>';
@@ -140,11 +146,13 @@
 
     const eventTable = letter.event_start
       ? '<table class="event-table"><tbody>'
-        + '<tr><td>Hari, tanggal</td><td>:</td><td>' + esc(fmtDate(letter.event_start)) + '</td></tr>'
-        + '<tr><td>Waktu</td><td>:</td><td>' + esc(fmtTime(letter.event_start))
+        + '<tr><td>hari/tanggal</td><td>:</td><td>' + esc(fmtDate(letter.event_start)) + '</td></tr>'
+        + '<tr><td>waktu</td><td>:</td><td>' + esc(fmtTime(letter.event_start).replace('Pukul ', ''))
         + (letter.event_end ? ' s.d. ' + esc(fmtTime(letter.event_end).replace('Pukul ', '')) : ' s.d. selesai') + '</td></tr>'
-        + '<tr><td>Tempat</td><td>:</td><td>' + esc(letter.location || '-') + '</td></tr>'
-        + '<tr><td>Kegiatan</td><td>:</td><td>' + esc((letter.form_data || {}).activity || letter.subject || '-') + '</td></tr>'
+        + '<tr><td>tempat</td><td>:</td><td>' + esc(letter.location || '-') + '</td></tr>'
+        + '<tr><td>acara</td><td>:</td><td>' + esc((letter.form_data || {}).activity || letter.subject || '-') + '</td></tr>'
+        + ((letter.form_data || {}).extra
+          ? '<tr><td>keterangan</td><td>:</td><td>' + esc((letter.form_data || {}).extra) + '</td></tr>' : '')
         + '</tbody></table>'
       : '';
 
@@ -195,8 +203,8 @@
     } else {
       lines.push('Nomor    : ' + (letter.number_full || '-'));
       lines.push('Sifat    : Penting');
-      lines.push('Lampiran : ' + (letter.participants.length ? '1 (satu) berkas' : '--'));
-      lines.push('Perihal  : ' + letter.subject);
+      lines.push('Lampiran : ' + (letter.participants.length ? '1 (satu) berkas' : '-'));
+      lines.push((letter.template_slug === 'pemberitahuan-kegiatan-internal' ? 'Hal      : ' : 'Perihal  : ') + letter.subject);
       lines.push('');
       lines.push('Yth. ' + letter.recipient_name);
       lines.push('di tempat');
@@ -204,10 +212,11 @@
     lines.push('', body.opening, '');
     body.paras.forEach((p) => { lines.push(p, ''); });
     if (letter.event_start) {
-      lines.push('Hari, tanggal : ' + fmtDate(letter.event_start));
-      lines.push('Waktu         : ' + fmtTime(letter.event_start));
-      lines.push('Tempat        : ' + (letter.location || '-'));
-      lines.push('Kegiatan      : ' + ((letter.form_data || {}).activity || letter.subject));
+      lines.push('hari/tanggal : ' + fmtDate(letter.event_start));
+      lines.push('waktu        : ' + fmtTime(letter.event_start).replace('Pukul ', '') + ' s.d. selesai');
+      lines.push('tempat       : ' + (letter.location || '-'));
+      lines.push('acara        : ' + ((letter.form_data || {}).activity || letter.subject));
+      if ((letter.form_data || {}).extra) lines.push('keterangan   : ' + (letter.form_data || {}).extra);
       lines.push('');
     }
     if (body.closing) lines.push(body.closing, '');
