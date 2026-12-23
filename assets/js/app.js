@@ -17,6 +17,7 @@
       incomingSearch: '', incomingMonth: '', incomingStatus: '', incomingSifat: ''
     },
     incomingDetailId: null,
+    templateDraft: null,
     drawerOpen: false,
     notifOpen: false
   };
@@ -310,6 +311,10 @@
     if (isStaff()) {
       items.push({ route: 'inbox', label: 'Inbox Pengajuan', ico: '▤', badge: inboxCount });
       items.push({
+        route: 'surat-saya', label: 'Surat Saya', ico: '▧',
+        badge: myLetters().filter((l) => ['draft', 'perlu_revisi'].includes(l.status)).length
+      });
+      items.push({
         route: 'surat-masuk', label: 'Surat Masuk', ico: '⇥',
         badge: (Store.state.incoming || []).filter((x) => x.status === 'baru').length
       });
@@ -393,10 +398,10 @@
       + (Store.mode === 'demo' ? ' · Mode Demo' : '') + '</div></div></div>';
 
     const bottomItems = [
-      { route: 'dashboard', label: 'Dashboard', ico: '▦' },
       isStaff()
         ? { route: 'inbox', label: 'Inbox', ico: '▤', badge: items.find((i) => i.route === 'inbox')?.badge }
-        : { route: 'surat-saya', label: 'Surat Saya', ico: '▤', badge: items.find((i) => i.route === 'surat-saya')?.badge },
+        : { route: 'dashboard', label: 'Dashboard', ico: '▦' },
+      { route: 'surat-saya', label: 'Surat Saya', ico: '▧', badge: items.find((i) => i.route === 'surat-saya')?.badge },
       { route: 'buat', label: 'Buat Surat', ico: '＋', fab: true },
       isStaff()
         ? { route: 'surat-masuk', label: 'Surat Masuk', ico: '⇥',
@@ -535,7 +540,8 @@
         { n: letters.filter((l) => l.status === 'perlu_revisi').length, label: 'Perlu revisi guru', cls: '' },
         { n: letters.filter((l) => l.status === 'menunggu_tanda_tangan').length, label: 'Menunggu tanda tangan', cls: '' },
         { n: letters.filter((l) => ['terbit', 'terkirim', 'diarsipkan'].includes(l.status)).length, label: 'Surat terbit/diarsipkan', cls: 'green' },
-        { n: (Store.state.incoming || []).filter((x) => x.status === 'baru').length, label: 'Surat masuk baru, belum didisposisikan', cls: 'red' }
+        { n: (Store.state.incoming || []).filter((x) => x.status === 'baru').length, label: 'Surat masuk baru, belum didisposisikan', cls: 'red' },
+        { n: mine.filter((l) => l.status === 'draft').length, label: 'Draft surat saya', cls: '' }
       ];
       focusTitle = 'Pengajuan yang menunggu pemeriksaan';
       focusList = diajukan;
@@ -563,6 +569,16 @@
         ? '<div class="letter-list">' + focusList.slice(0, 6).map((l) =>
           letterCard(l, detailBtn(l, isStaff() && l.status === 'diajukan' ? 'Periksa' : 'Detail'))).join('') + '</div>'
         : '<div class="card empty"><span class="big">✓</span>Tidak ada yang menunggu. Semua beres.</div>')
+      + (isStaff() && mine.some((l) => ['draft', 'perlu_revisi'].includes(l.status))
+        ? '<div class="toolbar" style="margin-top:26px"><h2 style="margin:0">Draft dan Revisi Surat Saya</h2>'
+          + '<div class="spacer"></div><button class="btn btn-outline btn-sm" data-nav="surat-saya">Buka Surat Saya</button></div>'
+          + '<div class="letter-list">'
+          + mine.filter((l) => ['draft', 'perlu_revisi'].includes(l.status)).slice(0, 4)
+            .map((l) => letterCard(l,
+              '<button class="btn btn-gold btn-sm" data-edit="' + l.id + '">'
+              + (l.status === 'draft' ? 'Lanjutkan' : 'Revisi') + '</button>' + detailBtn(l))).join('')
+          + '</div>'
+        : '')
       + (isStaff() ? incomingDashboardHTML() : '');
   }
 
@@ -591,7 +607,7 @@
       recipient_name: '', subject: '', letter_date: now.toISOString().slice(0, 10),
       event_start: event.toISOString(), event_end: end.toISOString(),
       location: 'SMA Negeri 1 Bancar',
-      form_data: { activity: '', extra: '' }, participants: [],
+      form_data: { activity: '', sifat: 'penting' }, participants: [], body_snapshot: null,
       status: 'draft', series_key: null, sequence_number: null, number_full: null,
       history: [], reviews: [], files: [], cancel_reason: null,
       submitted_at: null, created_at: now.toISOString(), updated_at: now.toISOString()
@@ -645,6 +661,15 @@
       + ' — aman bila pindah menu atau halaman dimuat ulang.';
   }
 
+  function initTemplateFields(letter, template) {
+    letter.form_data = letter.form_data || {};
+    if (!letter.form_data.sifat) letter.form_data.sifat = template.sifat || 'penting';
+    (template.fields || []).forEach((f) => {
+      if (letter.form_data[f.key] == null) {
+        letter.form_data[f.key] = f.type === 'list' ? [''] : '';
+      }
+    });
+  }
   function startWizard(existing, templateSlug) {
     // Memilih template secara eksplisit berarti mulai surat baru.
     if (!existing && !templateSlug) {
@@ -671,6 +696,7 @@
       }
     }
     const letter = existing ? Store.clone(existing) : blankLetter();
+    initTemplateFields(letter, Store.templateBySlug(letter.template_slug) || {});
     if (templateSlug) {
       clearWizardAutosave(null);
       const t = Store.templateBySlug(templateSlug);
@@ -679,6 +705,8 @@
         letter.unit_slug = t.units[0];
         letter.classification_code = t.code || '';
         letter.subject = t.name;
+        letter.form_data.sifat = t.sifat || 'penting';
+        initTemplateFields(letter, t);
       }
     }
     ui.wizard = { step: 1, letter };
@@ -704,8 +732,20 @@
     });
     const activity = get('f-activity');
     if (activity !== null) l.form_data.activity = activity;
-    const extra = get('f-extra');
-    if (extra !== null) l.form_data.extra = extra;
+    const sifat = get('f-sifat');
+    if (sifat) l.form_data.sifat = sifat;
+    const tpl = wizardTemplate();
+    (tpl.fields || []).forEach((f) => {
+      if (f.type === 'list') {
+        const rows = $$('.list-input[data-field="' + f.key + '"]');
+        if (rows.length || document.getElementById('list-box-' + f.key)) {
+          l.form_data[f.key] = rows.map((r) => r.value.trim()).filter(Boolean);
+        }
+      } else {
+        const v = get('f-custom-' + f.key);
+        if (v !== null) l.form_data[f.key] = v;
+      }
+    });
     const letterDate = get('f-letter-date');
     if (letterDate) l.letter_date = letterDate;
     const evDate = get('f-event-date');
@@ -735,7 +775,13 @@
     if (!l.form_data.activity) errors.push('Nama kegiatan wajib diisi.');
     if (l.unit_slug === 'sekolah' && !l.classification_code) errors.push('Kode klasifikasi wajib dipilih.');
     if (l.unit_slug === 'osis' && !l.activity_code) errors.push('Kode kegiatan wajib diisi, misalnya LDK-OSIS.');
-    if (forSubmit && t.requires_participants && !l.participants.length) {
+    (t.fields || []).forEach((f) => {
+      if (!f.required) return;
+      const v = l.form_data[f.key];
+      const empty = Array.isArray(v) ? !v.filter(Boolean).length : !String(v || '').trim();
+      if (empty) errors.push('Field "' + f.label + '" wajib diisi.');
+    });
+    if (forSubmit && t.participants_mode === 'wajib' && !l.participants.length) {
       errors.push('Template ini wajib mempunyai lampiran daftar nama peserta/petugas.');
     }
     if (l.event_start && l.letter_date
@@ -743,6 +789,41 @@
       errors.push('Tanggal kegiatan lebih awal dari tanggal surat. Periksa kembali tanggalnya.');
     }
     return errors;
+  }
+
+  function customFieldHTML(f, value) {
+    const label = esc(f.label) + (f.required ? ' <span class="req">*</span>' : '')
+      + (f.type === 'list' ? ' <span class="hint">(satu baris satu ketentuan, tampil bernomor di surat)</span>' : '');
+    if (f.type === 'list') {
+      const items = Array.isArray(value) && value.length ? value : [''];
+      return '<div class="field full"><span>' + label + '</span>'
+        + '<div id="list-box-' + esc(f.key) + '">'
+        + items.map((item, i) =>
+          '<div class="list-row"><span class="list-num">' + (i + 1) + '.</span>'
+          + '<input class="input list-input" data-field="' + esc(f.key) + '" value="' + esc(item)
+          + '" placeholder="' + esc(f.placeholder || 'Tulis ketentuan') + '">'
+          + '<button type="button" class="btn btn-danger btn-sm" data-remove-list="' + esc(f.key)
+          + '" aria-label="Hapus baris keterangan">Hapus</button></div>').join('')
+        + '</div><button type="button" class="btn btn-outline btn-sm" data-add-list="'
+        + esc(f.key) + '">＋ Tambah Baris</button></div>';
+    }
+    if (f.type === 'textarea') {
+      return '<label class="field full"><span>' + label + '</span>'
+        + '<textarea class="input" id="f-custom-' + esc(f.key) + '" rows="3" placeholder="'
+        + esc(f.placeholder || '') + '">' + esc(value || '') + '</textarea></label>';
+    }
+    if (f.type === 'select') {
+      return '<label class="field"><span>' + label + '</span>'
+        + '<select class="input" id="f-custom-' + esc(f.key) + '">'
+        + '<option value="">— Pilih —</option>'
+        + (f.options || []).map((o) => '<option value="' + esc(o) + '"'
+          + (value === o ? ' selected' : '') + '>' + esc(o) + '</option>').join('')
+        + '</select></label>';
+    }
+    return '<label class="field' + (f.type === 'date' ? '' : ' full') + '"><span>' + label + '</span>'
+      + '<input class="input" id="f-custom-' + esc(f.key) + '" type="'
+      + (f.type === 'date' ? 'date' : 'text') + '" value="' + esc(value || '')
+      + '" placeholder="' + esc(f.placeholder || '') + '"></label>';
   }
 
   function viewWizard() {
@@ -758,15 +839,18 @@
           + '" data-unit="' + u.slug + '"><div class="t">' + esc(u.name) + '</div>'
           + '<div class="d">Pola nomor: ' + esc(u.number_pattern) + '</div></button>').join('')
         + '</div><h2 style="margin-top:22px">Pilih Template</h2><div class="choice-grid">'
-        + Store.state.templates.filter((tpl) => tpl.units.includes(l.unit_slug)).map((tpl) =>
+        + Store.state.templates
+          .filter((tpl) => tpl.units.includes(l.unit_slug)
+            && (tpl.is_active !== false || tpl.slug === l.template_slug))
+          .map((tpl) =>
           '<button class="choice' + (l.template_slug === tpl.slug ? ' selected' : '')
           + '" data-template="' + tpl.slug + '"><div class="t">' + esc(tpl.name) + '</div>'
           + '<div class="d">' + esc(tpl.description || '') + '</div></button>').join('')
         + '</div>'
-        + (l.unit_slug === 'sekolah'
+        + (Store.state.codes.some((c) => c.unit_slug === l.unit_slug)
           ? '<label class="field" style="margin-top:18px"><span>Kode Klasifikasi</span>'
             + '<select class="input" id="f-code">'
-            + Store.state.codes.filter((c) => c.unit_slug === 'sekolah').map((c) =>
+            + Store.state.codes.filter((c) => c.unit_slug === l.unit_slug).map((c) =>
               '<option value="' + esc(c.code) + '"' + (l.classification_code === c.code ? ' selected' : '')
               + '>' + esc(c.code) + ' — ' + esc(c.label) + '</option>').join('')
             + '</select></label>'
@@ -790,10 +874,14 @@
         + esc(l.recipient_name) + '" placeholder="Contoh: Bapak Camat Bancar"></label>'
         + '<label class="field"><span>Perihal</span><input class="input" id="f-subject" value="'
         + esc(l.subject) + '" placeholder="Contoh: Permohonan Peminjaman Tenda"></label>'
-        + '<label class="field full"><span>Nama Kegiatan</span><input class="input" id="f-activity" value="'
+        + '<label class="field"><span>Nama Kegiatan</span><input class="input" id="f-activity" value="'
         + esc(l.form_data.activity || '') + '" placeholder="Contoh: Gelar Karya P5"></label>'
-        + '<label class="field full"><span>' + esc(t.extra_label || 'Keterangan tambahan') + '</span>'
-        + '<textarea class="input" id="f-extra" rows="3">' + esc(l.form_data.extra || '') + '</textarea></label>'
+        + '<label class="field"><span>Sifat Surat</span><select class="input" id="f-sifat">'
+        + Object.entries(D.SIFAT).map(([v, label]) => '<option value="' + v + '"'
+          + ((l.form_data.sifat || t.sifat || 'penting') === v ? ' selected' : '')
+          + '>' + esc(label) + '</option>').join('')
+        + '</select></label>'
+        + (t.fields || []).map((f) => customFieldHTML(f, l.form_data[f.key])).join('')
         + '<label class="field"><span>Tanggal Surat</span><input type="date" class="input" id="f-letter-date" value="'
         + esc(l.letter_date) + '"></label>'
         + '<label class="field"><span>Tanggal Kegiatan</span><input type="date" class="input" id="f-event-date" value="'
@@ -807,10 +895,13 @@
         + '</div><p class="muted small">Nama hari dihitung otomatis dari tanggal kegiatan, jadi tidak akan tertukar.</p>';
     } else if (w.step === 3) {
       body = '<h2>Lampiran Daftar Nama</h2>'
-        + '<p class="muted">' + (t.requires_participants
+        + '<p class="muted">' + (t.participants_mode === 'wajib'
           ? 'Template ini <strong>wajib</strong> mempunyai lampiran daftar nama peserta/petugas.'
-          : 'Lampiran bersifat pilihan untuk template ini. Tambahkan bila surat menyebut daftar nama.')
-        + '</p><div id="participants-box">'
+          : t.participants_mode === 'tidak'
+            ? 'Template ini tidak memakai lampiran daftar nama. Lanjut ke pratinjau.'
+            : 'Lampiran bersifat pilihan untuk template ini. Tambahkan bila surat menyebut daftar nama.')
+        + '</p>'
+        + (t.participants_mode === 'tidak' ? '' : '<div id="participants-box">')
         + (l.participants.length ? l.participants : [{ full_name: '', class_or_position: '', organization_role: '' }])
           .map((p) =>
             '<div class="participant-row">'
@@ -819,12 +910,13 @@
             + '<label class="field" style="margin:0"><span>Peran</span><input class="input p-role" value="' + esc(p.organization_role || '') + '" placeholder="Anggota/Peserta"></label>'
             + '<button class="btn btn-danger" data-remove-participant aria-label="Hapus baris">Hapus</button>'
             + '</div>').join('')
-        + '</div><button class="btn btn-outline" data-action="add-participant">＋ Tambah Nama</button>';
+        + (t.participants_mode === 'tidak'
+          ? '' : '</div><button class="btn btn-outline" data-action="add-participant">＋ Tambah Nama</button>');
     } else {
       body = '<h2>Pratinjau Surat</h2>'
         + '<p class="muted">Periksa isi surat. Nomor resmi terkunci otomatis saat Anda menekan '
         + '<strong>Ajukan &amp; Kunci Nomor</strong>.</p>'
-        + '<div class="preview-wrap">' + L.previewHTML(l, Store) + '</div>'
+        + '<div class="preview-wrap">' + L.previewHTML(l, Store, { forceTemplate: true }) + '</div>'
         + '<div class="toolbar"><span class="muted small">Unduh pratinjau ini:</span>'
         + '<button class="btn btn-blue btn-sm" data-action="export-pdf">Unduh PDF</button>'
         + '<button class="btn btn-blue btn-sm" data-action="export-jpg">Unduh JPG</button></div>';
@@ -852,7 +944,7 @@
   }
 
   function bindWizard(root) {
-    bindExportButtons(root, () => readWizardForm());
+    bindExportButtons(root, () => readWizardForm(), { forceTemplate: true });
     let autosaveTimer = null;
     $$('input, textarea, select', root).forEach((input) => {
       const queue = () => {
@@ -878,13 +970,16 @@
     $$('[data-unit]', root).forEach((b) => b.addEventListener('click', () => {
       readWizardForm();
       ui.wizard.letter.unit_slug = b.dataset.unit;
-      const first = Store.state.templates.find((t) => t.units.includes(b.dataset.unit));
+      const first = Store.state.templates.find((t) => t.units.includes(b.dataset.unit)
+        && t.is_active !== false);
       if (first && !first.units.includes(ui.wizard.letter.unit_slug)) { /* noop */ }
       const current = wizardTemplate();
-      if (!current.units || !current.units.includes(b.dataset.unit)) {
+      if (first && (!current.units || !current.units.includes(b.dataset.unit))) {
         ui.wizard.letter.template_slug = first.slug;
         ui.wizard.letter.classification_code = first.code || '';
         ui.wizard.letter.subject = first.name;
+        ui.wizard.letter.form_data.sifat = first.sifat || 'penting';
+        initTemplateFields(ui.wizard.letter, first);
       }
       render();
       saveWizardAutosave();
@@ -894,7 +989,33 @@
       const t = Store.templateBySlug(b.dataset.template);
       ui.wizard.letter.template_slug = t.slug;
       ui.wizard.letter.classification_code = t.code || ui.wizard.letter.classification_code;
+      ui.wizard.letter.form_data.sifat = t.sifat || 'penting';
+      initTemplateFields(ui.wizard.letter, t);
       if (!ui.wizard.letter.subject) ui.wizard.letter.subject = t.name;
+      render();
+      saveWizardAutosave();
+    }));
+    $$('[data-add-list]', root).forEach((b) => b.addEventListener('click', () => {
+      readWizardForm();
+      const key = b.dataset.addList;
+      const cur = Array.isArray(ui.wizard.letter.form_data[key])
+        ? ui.wizard.letter.form_data[key] : [];
+      cur.push('');
+      ui.wizard.letter.form_data[key] = cur;
+      render();
+      saveWizardAutosave();
+      const inputs = $$('.list-input[data-field="' + key + '"]');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    }));
+    $$('[data-remove-list]', root).forEach((b) => b.addEventListener('click', () => {
+      readWizardForm();
+      const key = b.dataset.removeList;
+      const rows = $$('.list-input[data-field="' + key + '"]', root);
+      const idx = rows.indexOf(b.closest('.list-row').querySelector('.list-input'));
+      const cur = Array.isArray(ui.wizard.letter.form_data[key])
+        ? ui.wizard.letter.form_data[key] : [];
+      cur.splice(idx, 1);
+      ui.wizard.letter.form_data[key] = cur.length ? cur : [''];
       render();
       saveWizardAutosave();
     }));
@@ -932,7 +1053,7 @@
           });
           clearWizardAutosave(ui.wizard.letter);
           toast('Draft tersimpan. Draft belum mengambil nomor surat.');
-          ui.route = isStaff() ? 'inbox' : 'surat-saya';
+          ui.route = 'surat-saya';
           location.hash = '#/' + ui.route;
           render();
         } else if (action === 'submit') {
@@ -997,7 +1118,10 @@
           (['draft', 'perlu_revisi'].includes(l.status)
             ? '<button class="btn btn-gold btn-sm" data-edit="' + l.id + '">'
               + (l.status === 'draft' ? 'Lanjutkan' : 'Revisi') + '</button>' : '')
-          + detailBtn(l))).join('') + '</div>'
+          + detailBtn(l)
+          + (l.status === 'draft'
+            ? '<button class="btn btn-danger btn-sm" data-delete-draft="' + l.id + '">Hapus Draft</button>' : '')
+          )).join('') + '</div>'
         : '<div class="card empty"><span class="big">▤</span>Belum ada surat pada status ini.</div>');
   }
   function viewInbox() {
@@ -1078,18 +1202,403 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
   }
 
-  /* ---------- template ---------- */
+  /* ---------- template surat: daftar + editor CRUD Admin ---------- */
+  function templateUnitChips(t) {
+    return t.units.map((u) => {
+      const unit = Store.unitBySlug(u);
+      return '<span class="unit-chip">' + esc(unit ? unit.name.toUpperCase() : u.toUpperCase()) + '</span>';
+    }).join(' ');
+  }
   function viewTemplates() {
-    return '<h1>Template Surat</h1><p class="muted">Dua belas template awal sesuai kebutuhan surat SMA Negeri 1 Bancar. Klik template untuk langsung membuat surat.</p>'
-      + '<div class="choice-grid" style="margin-top:16px">'
+    if (!isAdmin()) {
+      const list = Store.activeTemplates();
+      return '<h1>Template Surat</h1><p class="muted">Pilih template untuk langsung membuat surat. '
+        + 'Redaksi template dikelola Admin TU.</p>'
+        + '<div class="choice-grid" style="margin-top:16px">'
+        + list.map((t) =>
+          '<button class="choice" data-use-template="' + esc(t.slug) + '">'
+          + '<div>' + templateUnitChips(t) + '</div>'
+          + '<div class="t" style="margin-top:8px">' + esc(t.name) + '</div>'
+          + '<div class="d">' + esc(t.description || '') + '</div>'
+          + (t.participants_mode === 'wajib' ? '<div class="d"><strong>Wajib lampiran daftar nama</strong></div>' : '')
+          + '</button>').join('')
+        + '</div>';
+    }
+    return '<div class="toolbar" style="margin-top:0"><div><h1 style="margin:0">Template Surat</h1>'
+      + '<p class="muted" style="margin:2px 0 0">Kelola redaksi, field formulir, dan penanda isian template. '
+      + 'Surat yang sudah diajukan tidak berubah bila template diubah, karena redaksinya dibekukan saat diajukan.</p></div>'
+      + '<div class="spacer"></div>'
+      + '<button class="btn btn-gold" data-action="template-add">＋ Tambah Template</button></div>'
+      + '<div class="letter-list">'
       + Store.state.templates.map((t) =>
-        '<button class="choice" data-use-template="' + t.slug + '">'
-        + '<div>' + t.units.map((u) => '<span class="unit-chip">' + esc(u.toUpperCase()) + '</span>').join(' ') + '</div>'
-        + '<div class="t" style="margin-top:8px">' + esc(t.name) + '</div>'
-        + '<div class="d">' + esc(t.description || '') + '</div>'
-        + (t.requires_participants ? '<div class="d"><strong>Wajib lampiran daftar nama</strong></div>' : '')
-        + '</button>').join('')
+        '<div class="letter-card' + (t.is_active === false ? ' card-inactive' : '') + '"><div class="main">'
+        + '<div>' + templateUnitChips(t) + ' '
+        + (t.is_active === false
+          ? '<span class="badge b-batal">Nonaktif</span>'
+          : '<span class="badge b-terbit">Aktif</span>')
+        + (t.code ? ' <span class="unit-chip">Kode ' + esc(t.code) + '</span>' : '')
+        + '</div>'
+        + '<div class="letter-subject">' + esc(t.name) + '</div>'
+        + '<div class="letter-meta-line">' + esc(t.description || '')
+        + '<br>Field khusus: ' + ((t.fields || []).length
+          ? t.fields.map((f) => esc(f.label)).join(', ') : 'tidak ada')
+        + ' · Lampiran: ' + esc({ wajib: 'wajib', pilihan: 'pilihan', tidak: 'tidak ada' }[t.participants_mode] || 'pilihan')
+        + '</div></div>'
+        + '<div class="letter-actions">'
+        + (t.is_active !== false
+          ? '<button class="btn btn-outline btn-sm" data-use-template="' + esc(t.slug) + '">Pakai</button>' : '')
+        + '<button class="btn btn-gold btn-sm" data-template-edit="' + esc(t.slug) + '">Ubah Redaksi</button>'
+        + '<button class="btn btn-outline btn-sm" data-template-duplicate="' + esc(t.slug) + '">Duplikat</button>'
+        + '<button class="btn btn-outline btn-sm" data-template-toggle="' + esc(t.slug) + '">'
+        + (t.is_active === false ? 'Aktifkan' : 'Nonaktifkan') + '</button>'
+        + '<button class="btn btn-danger btn-sm" data-template-delete="' + esc(t.slug) + '">Hapus</button>'
+        + '</div></div>').join('')
       + '</div>';
+  }
+
+  function blankTemplateDraft() {
+    return {
+      slug: null, name: '', description: '', units: ['sekolah'], code: '',
+      sifat: 'penting', meta_label: 'Perihal', opening: 'Dengan hormat,',
+      body: 'Sehubungan dengan kegiatan {nama_kegiatan}, kami menyampaikan surat ini kepada {penerima}.',
+      closing: 'Demikian surat ini kami sampaikan. Atas perhatian dan perkenan Bapak/Ibu, kami mengucapkan terima kasih.',
+      show_detail_table: true, participants_mode: 'pilihan', titled: false,
+      is_active: true, sort_order: (Store.state.templates.length + 1),
+      fields: []
+    };
+  }
+  function openTemplateEditor(slug, duplicate) {
+    if (slug) {
+      const t = Store.templateBySlug(slug);
+      if (!t) { toast('Template tidak ditemukan.', true); return; }
+      ui.templateDraft = Store.clone(t);
+      if (duplicate) {
+        ui.templateDraft.slug = null;
+        ui.templateDraft.db_ids = {};
+        ui.templateDraft.name = t.name + ' (Salinan)';
+      }
+    } else {
+      ui.templateDraft = blankTemplateDraft();
+    }
+    ui.route = 'template-edit';
+    location.hash = '#/template-edit';
+    render();
+  }
+
+  function sampleLetterForTemplate(t) {
+    const now = new Date();
+    const event = new Date(now.getTime() + 3 * 86400000);
+    event.setHours(8, 0, 0, 0);
+    const formData = {
+      activity: 'Contoh Nama Kegiatan', sifat: t.sifat || 'penting'
+    };
+    (t.fields || []).forEach((f) => {
+      if (f.type === 'list') formData[f.key] = ['hadir tepat waktu', 'memakai pakaian yang ditentukan'];
+      else if (f.type === 'date') formData[f.key] = now.toISOString().slice(0, 10);
+      else if (f.type === 'select') formData[f.key] = (f.options || [])[0] || '';
+      else formData[f.key] = f.placeholder
+        ? f.placeholder.replace(/^Contoh:\s*/i, '') : ('contoh ' + f.label.toLowerCase());
+    });
+    return {
+      id: 'contoh', unit_slug: (t.units || ['sekolah'])[0],
+      template_slug: t.slug || 'template-baru', classification_code: t.code || '',
+      created_by: Store.user.id, creator_name: Store.user.full_name,
+      creator_phone: '', applicant_role: 'Panitia Kegiatan',
+      recipient_name: 'Dewan Guru dan Staf TAS',
+      subject: t.name || 'Contoh Perihal',
+      letter_date: now.toISOString().slice(0, 10),
+      event_start: event.toISOString(),
+      event_end: new Date(event.getTime() + 4 * 3600000).toISOString(),
+      location: 'SMA Negeri 1 Bancar', form_data: formData,
+      participants: t.participants_mode === 'wajib'
+        ? [{ full_name: 'Nama Contoh', class_or_position: 'XI-1', organization_role: 'Peserta' }] : [],
+      status: 'draft', number_full: null, history: [], reviews: [], files: [],
+      body_snapshot: null
+    };
+  }
+
+  function placeholderButtonsHTML(t) {
+    const standard = L.STANDARD_PLACEHOLDERS.map((p) =>
+      '<button type="button" class="chip-btn" data-placeholder="' + p.key + '" title="'
+      + esc(p.label) + '">{' + p.key + '}</button>').join('');
+    const custom = (t.fields || []).filter((f) => f.key).map((f) =>
+      '<button type="button" class="chip-btn chip-custom" data-placeholder="' + esc(f.key)
+      + '" title="Field: ' + esc(f.label) + '">{' + esc(f.key) + '}</button>').join('');
+    return '<div class="small muted" style="margin-bottom:6px">Klik penanda untuk menyisipkannya '
+      + 'ke kotak redaksi yang sedang aktif. Penanda diganti isian formulir guru.</div>'
+      + '<div class="chip-row">' + standard + custom + '</div>';
+  }
+
+  function templateFieldRowHTML(f, i) {
+    const types = [['text', 'Teks pendek'], ['textarea', 'Teks panjang'],
+      ['date', 'Tanggal'], ['select', 'Pilihan'], ['list', 'Daftar bernomor']];
+    return '<div class="tpl-field-row" data-field-row="' + i + '">'
+      + '<label class="field"><span>Label field</span>'
+      + '<input class="input tf-label" value="' + esc(f.label || '') + '" placeholder="Contoh: Keterangan pakaian"></label>'
+      + '<label class="field"><span>Nama penanda</span>'
+      + '<input class="input tf-key" value="' + esc(f.key || '') + '" placeholder="contoh: keterangan_pakaian"></label>'
+      + '<label class="field"><span>Jenis</span><select class="input tf-type">'
+      + types.map(([v, label]) => '<option value="' + v + '"'
+        + (f.type === v ? ' selected' : '') + '>' + label + '</option>').join('')
+      + '</select></label>'
+      + '<label class="field"><span>Contoh isian</span>'
+      + '<input class="input tf-placeholder" value="' + esc(f.placeholder || '') + '" placeholder="Contoh: hadir tepat waktu"></label>'
+      + '<label class="check-field"><input type="checkbox" class="tf-required"'
+      + (f.required ? ' checked' : '') + '> Wajib diisi</label>'
+      + '<label class="field tf-options-wrap' + (f.type === 'select' ? '' : ' hidden') + '"><span>Pilihan (satu baris satu pilihan)</span>'
+      + '<textarea class="input tf-options" rows="3">' + esc((f.options || []).join('\n')) + '</textarea></label>'
+      + '<button type="button" class="btn btn-danger btn-sm" data-remove-tpl-field="' + i + '">Hapus Field</button>'
+      + '</div>';
+  }
+
+  function viewTemplateEditor() {
+    const t = ui.templateDraft || blankTemplateDraft();
+    const unknown = L.unknownPlaceholders(t);
+    return '<button class="btn btn-outline btn-sm" data-action="template-back">← Kembali ke Template</button>'
+      + '<h1 style="margin-top:12px">' + (t.slug ? 'Ubah Template' : 'Template Baru') + '</h1>'
+      + '<p class="muted">Atur redaksi dan field formulirnya. Pratinjau A4 di kanan berubah saat Anda mengetik, '
+      + 'memakai data contoh.</p>'
+      + '<div class="template-editor-grid"><div class="card">'
+      + '<div class="form-grid">'
+      + '<label class="field full"><span>Nama Template</span>'
+      + '<input class="input" id="tpl-name" value="' + esc(t.name) + '" placeholder="Contoh: Undangan Rapat Orang Tua"></label>'
+      + '<label class="field full"><span>Deskripsi singkat</span>'
+      + '<input class="input" id="tpl-description" value="' + esc(t.description || '') + '"></label>'
+      + '<div class="field full"><span>Unit penerbit yang boleh memakai</span><div class="chip-row">'
+      + Store.state.units.map((u) =>
+        '<label class="check-field"><input type="checkbox" class="tpl-unit" value="' + esc(u.slug) + '"'
+        + (t.units.includes(u.slug) ? ' checked' : '') + '> ' + esc(u.name) + '</label>').join('')
+      + '</div></div>'
+      + '<label class="field"><span>Kode klasifikasi bawaan</span>'
+      + '<input class="input" id="tpl-code" value="' + esc(t.code || '') + '" list="tpl-code-list" placeholder="Contoh: 005">'
+      + '<datalist id="tpl-code-list">'
+      + Store.state.codes.map((c) => '<option value="' + esc(c.code) + '">' + esc(c.label) + '</option>').join('')
+      + '</datalist></label>'
+      + '<label class="field"><span>Sifat bawaan</span><select class="input" id="tpl-sifat">'
+      + Object.entries(D.SIFAT).map(([v, label]) => '<option value="' + v + '"'
+        + (t.sifat === v ? ' selected' : '') + '>' + esc(label) + '</option>').join('')
+      + '</select></label>'
+      + '<label class="field"><span>Label meta</span><select class="input" id="tpl-meta">'
+      + ['Perihal', 'Hal'].map((v) => '<option value="' + v + '"'
+        + (t.meta_label === v ? ' selected' : '') + '>' + v + '</option>').join('')
+      + '</select></label>'
+      + '<label class="field"><span>Lampiran daftar nama</span><select class="input" id="tpl-participants">'
+      + [['wajib', 'Wajib'], ['pilihan', 'Pilihan'], ['tidak', 'Tidak ada']]
+        .map(([v, label]) => '<option value="' + v + '"'
+          + (t.participants_mode === v ? ' selected' : '') + '>' + label + '</option>').join('')
+      + '</select></label>'
+      + '<label class="check-field"><input type="checkbox" id="tpl-detail"'
+      + (t.show_detail_table ? ' checked' : '') + '> Tampilkan tabel rincian kegiatan</label>'
+      + '<label class="check-field"><input type="checkbox" id="tpl-titled"'
+      + (t.titled ? ' checked' : '') + '> Judul surat di tengah (surat keterangan)</label>'
+      + '<label class="check-field"><input type="checkbox" id="tpl-active"'
+      + (t.is_active !== false ? ' checked' : '') + '> Template aktif</label>'
+      + '<label class="field"><span>Urutan tampil</span>'
+      + '<input class="input" id="tpl-sort" type="number" min="1" value="' + esc(t.sort_order || 99) + '"></label>'
+      + '</div>'
+      + '<h2 style="margin-top:20px">Field Formulir Khusus</h2>'
+      + '<p class="muted small">Field baku (penerima, perihal, nama kegiatan, tanggal, waktu, tempat) selalu ada. '
+      + 'Tambahkan field khusus template ini di sini; nama penandanya dapat disisipkan ke redaksi.</p>'
+      + '<div id="tpl-fields">'
+      + ((t.fields || []).length
+        ? t.fields.map((f, i) => templateFieldRowHTML(f, i)).join('')
+        : '<p class="muted small">Belum ada field khusus.</p>')
+      + '</div>'
+      + '<button type="button" class="btn btn-outline btn-sm" data-action="tpl-field-add">＋ Tambah Field</button>'
+      + '<h2 style="margin-top:22px">Redaksi Surat</h2>'
+      + '<div id="tpl-placeholders">' + placeholderButtonsHTML(t) + '</div>'
+      + '<div id="tpl-unknown" class="review-note' + (unknown.length ? '' : ' hidden') + '">'
+      + (unknown.length
+        ? '<strong>Penanda tidak dikenal:</strong> ' + unknown.map((k) => '{' + esc(k) + '}')
+          .join(', ') + '. Perbaiki atau tambahkan field khusus dengan nama itu sebelum menyimpan.'
+        : '')
+      + '</div>'
+      + '<label class="field"><span>Sapaan pembuka <span class="hint">(boleh kosong)</span></span>'
+      + '<textarea class="input tpl-redaksi" id="tpl-opening" rows="2">' + esc(t.opening || '') + '</textarea></label>'
+      + '<label class="field"><span>Paragraf isi <span class="hint">(pisahkan paragraf dengan baris kosong)</span></span>'
+      + '<textarea class="input tpl-redaksi" id="tpl-body" rows="8">' + esc(t.body || '') + '</textarea></label>'
+      + '<label class="field"><span>Paragraf penutup</span>'
+      + '<textarea class="input tpl-redaksi" id="tpl-closing" rows="3">' + esc(t.closing || '') + '</textarea></label>'
+      + '<div class="toolbar"><button class="btn btn-gold" data-action="template-save">Simpan Template</button>'
+      + '<button class="btn btn-outline" data-action="template-back">Batal</button></div>'
+      + '</div>'
+      + '<div class="template-preview-col"><h2>Pratinjau (data contoh)</h2>'
+      + '<div class="preview-wrap" id="tpl-preview"></div></div>'
+      + '</div>';
+  }
+
+  function readTemplateEditor() {
+    const t = ui.templateDraft;
+    if (!t) return null;
+    const get = (id) => { const el = document.getElementById(id); return el ? el.value : null; };
+    if (get('tpl-name') !== null) t.name = get('tpl-name').trim();
+    if (get('tpl-description') !== null) t.description = get('tpl-description').trim();
+    t.units = $$('.tpl-unit:checked').map((x) => x.value);
+    if (get('tpl-code') !== null) t.code = get('tpl-code').trim();
+    if (get('tpl-sifat')) t.sifat = get('tpl-sifat');
+    if (get('tpl-meta')) t.meta_label = get('tpl-meta');
+    if (get('tpl-participants')) t.participants_mode = get('tpl-participants');
+    const detail = document.getElementById('tpl-detail');
+    if (detail) t.show_detail_table = detail.checked;
+    const titled = document.getElementById('tpl-titled');
+    if (titled) t.titled = titled.checked;
+    const active = document.getElementById('tpl-active');
+    if (active) t.is_active = active.checked;
+    if (get('tpl-sort')) t.sort_order = Number(get('tpl-sort')) || 99;
+    if (get('tpl-opening') !== null) t.opening = get('tpl-opening');
+    if (get('tpl-body') !== null) t.body = get('tpl-body');
+    if (get('tpl-closing') !== null) t.closing = get('tpl-closing');
+    const rows = $$('.tpl-field-row');
+    if (rows.length || document.getElementById('tpl-fields')) {
+      t.fields = rows.map((row) => ({
+        label: $('.tf-label', row).value.trim(),
+        key: $('.tf-key', row).value.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_'),
+        type: $('.tf-type', row).value,
+        placeholder: $('.tf-placeholder', row).value.trim(),
+        required: $('.tf-required', row).checked,
+        options: $('.tf-options', row).value.split('\n').map((o) => o.trim()).filter(Boolean)
+      }));
+    }
+    t.requires_participants = t.participants_mode === 'wajib';
+    return t;
+  }
+
+  function refreshTemplatePreview() {
+    if (!ui.templateDraft) return;
+    const t = readTemplateEditor();
+    if (!t) return;
+    const preview = $('#tpl-preview');
+    if (preview) {
+      preview.innerHTML = L.previewHTML(sampleLetterForTemplate(t),
+        Object.assign({}, Store, {
+          templateBySlug: () => t
+        }), { forceTemplate: true });
+    }
+    const unknown = L.unknownPlaceholders(t);
+    const box = $('#tpl-unknown');
+    if (box) {
+      box.classList.toggle('hidden', !unknown.length);
+      box.innerHTML = unknown.length
+        ? '<strong>Penanda tidak dikenal:</strong> '
+          + unknown.map((k) => '{' + esc(k) + '}').join(', ')
+          + '. Perbaiki atau tambahkan field khusus dengan nama itu sebelum menyimpan.'
+        : '';
+    }
+    const ph = $('#tpl-placeholders');
+    if (ph) {
+      const sig = (t.fields || []).map((f) => f.key).join(',');
+      if (ph.dataset.sig !== sig) {
+        ph.dataset.sig = sig;
+        ph.innerHTML = placeholderButtonsHTML(t);
+        bindPlaceholderButtons(ph);
+      }
+    }
+  }
+
+  let lastRedaksiField = null;
+  function bindPlaceholderButtons(root) {
+    $$('[data-placeholder]', root).forEach((b) => b.addEventListener('click', () => {
+      const target = lastRedaksiField && document.body.contains(lastRedaksiField)
+        ? lastRedaksiField : document.getElementById('tpl-body');
+      if (!target) return;
+      const token = '{' + b.dataset.placeholder + '}';
+      const start = target.selectionStart != null ? target.selectionStart : target.value.length;
+      const end = target.selectionEnd != null ? target.selectionEnd : target.value.length;
+      target.value = target.value.slice(0, start) + token + target.value.slice(end);
+      target.focus();
+      target.setSelectionRange(start + token.length, start + token.length);
+      refreshTemplatePreview();
+    }));
+  }
+
+  function bindTemplateEditor(root) {
+    lastRedaksiField = document.getElementById('tpl-body');
+    $$('.tpl-redaksi', root).forEach((el) => {
+      el.addEventListener('focus', () => { lastRedaksiField = el; });
+    });
+    let timer = null;
+    $$('input, textarea, select', root).forEach((input) => {
+      input.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(refreshTemplatePreview, 250);
+      });
+      input.addEventListener('change', () => {
+        if (input.classList.contains('tf-type')) {
+          readTemplateEditor();
+          render();
+          return;
+        }
+        refreshTemplatePreview();
+      });
+    });
+    bindPlaceholderButtons(root);
+    const addField = $('[data-action="tpl-field-add"]', root);
+    if (addField) addField.addEventListener('click', () => {
+      readTemplateEditor();
+      ui.templateDraft.fields.push({
+        key: '', label: '', type: 'text', required: false, placeholder: '', options: []
+      });
+      render();
+      const labels = $$('.tf-label');
+      if (labels.length) labels[labels.length - 1].focus();
+    });
+    $$('[data-remove-tpl-field]', root).forEach((b) => b.addEventListener('click', () => {
+      readTemplateEditor();
+      ui.templateDraft.fields.splice(Number(b.dataset.removeTplField), 1);
+      render();
+    }));
+    $$('[data-action="template-back"]', root).forEach((b) =>
+      b.addEventListener('click', () => navigate('template')));
+    const saveBtn = $('[data-action="template-save"]', root);
+    if (saveBtn) saveBtn.addEventListener('click', async () => {
+      const data = readTemplateEditor();
+      try {
+        const saved = await withBtnLoading(saveBtn, 'Menyimpan template…',
+          () => Store.saveTemplate(data));
+        toast('Template "' + saved.name + '" tersimpan dan siap dipakai.');
+        ui.templateDraft = null;
+        navigate('template');
+      } catch (e) {
+        toast(e.message, true);
+        refreshTemplatePreview();
+      }
+    });
+    refreshTemplatePreview();
+  }
+
+  function bindTemplates(root) {
+    const add = $('[data-action="template-add"]', root);
+    if (add) add.addEventListener('click', () => openTemplateEditor(null, false));
+    $$('[data-template-edit]', root).forEach((b) =>
+      b.addEventListener('click', () => openTemplateEditor(b.dataset.templateEdit, false)));
+    $$('[data-template-duplicate]', root).forEach((b) =>
+      b.addEventListener('click', () => openTemplateEditor(b.dataset.templateDuplicate, true)));
+    $$('[data-template-toggle]', root).forEach((b) =>
+      b.addEventListener('click', async () => {
+        const t = Store.templateBySlug(b.dataset.templateToggle);
+        if (!t) return;
+        try {
+          await withBtnLoading(b, 'Memproses…', () =>
+            Store.saveTemplate(Object.assign({}, Store.clone(t), { is_active: t.is_active === false })));
+          toast('Template "' + t.name + '" kini ' + (t.is_active === false ? 'aktif.' : 'nonaktif dan tidak dapat dipilih lagi.'));
+          render();
+        } catch (e) { toast(e.message, true); }
+      }));
+    $$('[data-template-delete]', root).forEach((b) =>
+      b.addEventListener('click', async () => {
+        const t = Store.templateBySlug(b.dataset.templateDelete);
+        if (!t) return;
+        const ok = await confirmModal('Hapus template?',
+          '<p>Template <strong>' + esc(t.name) + '</strong> akan dihapus permanen. '
+          + 'Template yang sudah dipakai surat tidak dapat dihapus, hanya dapat dinonaktifkan.</p>',
+          'Ya, hapus template', true);
+        if (!ok) return;
+        try {
+          await withBtnLoading(b, 'Menghapus…', () => Store.deleteTemplate(t.slug));
+          toast('Template "' + t.name + '" dihapus.');
+          render();
+        } catch (e) { toast(e.message, true); }
+      }));
   }
 
   /* ---------- detail surat ---------- */
@@ -1127,6 +1636,9 @@
     }
     if (mine && l.status === 'diajukan') {
       actions += '<button class="btn btn-wa" data-wa="tu">Kirim Konfirmasi ke WA TU</button>';
+    }
+    if (mine && l.status === 'draft') {
+      actions += '<button class="btn btn-danger" data-delete-draft="' + l.id + '">Hapus Draft</button>';
     }
     if (isStaff() && ['perlu_revisi', 'disetujui_tu', 'batal', 'terbit'].includes(l.status)) {
       actions += '<button class="btn btn-wa" data-wa="guru">Kabari Guru via WA</button>';
@@ -1218,7 +1730,7 @@
     }
   }
 
-  function bindExportButtons(root, getLetter) {
+  function bindExportButtons(root, getLetter, opts) {
     const run = async (btn, kind) => {
       const letter = getLetter();
       const label = btn.textContent;
@@ -1228,8 +1740,8 @@
         + (kind === 'pdf' ? 'Menyiapkan PDF…' : 'Menyiapkan JPG…');
       try {
         const blob = kind === 'pdf'
-          ? await A.exportPdf(letter, Store)
-          : await A.exportJpg(letter, Store);
+          ? await A.exportPdf(letter, Store, opts)
+          : await A.exportJpg(letter, Store, opts);
         downloadBlob(blob, A.exportFileName(letter, kind));
         toast('Surat diunduh sebagai ' + kind.toUpperCase() + '.');
       } catch (e) {
@@ -1297,6 +1809,7 @@
       copy.reviews = [];
       copy.files = [];
       copy.cancel_reason = null;
+      copy.body_snapshot = null;
       copy.created_by = Store.user.id;
       copy.creator_name = Store.user.full_name;
       copy.creator_phone = Store.user.phone || '';
@@ -2128,6 +2641,7 @@
       inbox: viewInbox,
       agenda: viewAgenda,
       template: viewTemplates,
+      'template-edit': viewTemplateEditor,
       detail: viewDetail,
       'surat-masuk': viewIncoming,
       'surat-masuk-detail': viewIncomingDetail,
@@ -2160,6 +2674,24 @@
     if (ui.route === 'buat') bindWizard(view);
     if (ui.route === 'detail') bindDetail(view);
     if (ui.route === 'pengaturan') bindSettings(view);
+    if (ui.route === 'template') bindTemplates(view);
+    if (ui.route === 'template-edit') bindTemplateEditor(view);
+    $$('[data-delete-draft]', view).forEach((b) => b.addEventListener('click', async () => {
+      const letter = Store.letterById(b.dataset.deleteDraft);
+      if (!letter) return;
+      const ok = await confirmModal('Hapus draft?',
+        '<p>Draft <strong>' + esc(letter.subject || '(tanpa perihal)') + '</strong> akan dihapus permanen. '
+        + 'Draft belum mengambil nomor surat, jadi tidak ada nomor yang hilang.</p>',
+        'Ya, hapus draft', true);
+      if (!ok) return;
+      try {
+        await withBtnLoading(b, 'Menghapus draft…', () => Store.deleteDraft(letter));
+        clearWizardAutosave(letter);
+        toast('Draft dihapus.');
+        if (ui.route === 'detail') navigate('surat-saya');
+        else render();
+      } catch (e) { toast(e.message, true); }
+    }));
     bindIncoming(view);
   }
 
@@ -2171,7 +2703,11 @@
     } else if (hash.startsWith('surat/')) {
       ui.detailId = hash.slice('surat/'.length);
       ui.route = 'detail';
-    } else if (['dashboard', 'surat-saya', 'inbox', 'agenda', 'template', 'pengaturan', 'surat-masuk'].includes(hash)) {
+    } else if (['dashboard', 'surat-saya', 'inbox', 'agenda', 'template', 'template-edit', 'pengaturan', 'surat-masuk'].includes(hash)) {
+      if (hash === 'template-edit' && !ui.templateDraft) {
+        ui.route = 'template';
+        return;
+      }
       ui.route = hash;
     }
   }

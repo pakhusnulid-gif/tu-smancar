@@ -183,7 +183,7 @@ Template awal diambil dari contoh surat yang benar-benar dipakai client.
 |---:|---|---|---|
 | 1 | Permohonan Peminjaman Alat/Tempat | Sekolah | Penerima, kegiatan, hari, tanggal, waktu, tempat, daftar alat/keperluan |
 | 2 | Permohonan Dispensasi | Sekolah | Nama yang dimohonkan izin, jabatan, kegiatan, waktu |
-| 3 | Undangan Kegiatan | Sekolah/DWP | Penerima, dasar undangan, kegiatan, waktu, tempat |
+| 3 | Undangan Kegiatan | Sekolah/DWP | Penerima, kegiatan, waktu, tempat, keterangan ketentuan kehadiran/pakaian (tanpa field dasar undangan) |
 | 4 | Surat Tugas | Sekolah/DWP | Daftar petugas, kegiatan, waktu, tempat |
 | 5 | Surat Keterangan Guru Aktif | Sekolah | Data guru, mata pelajaran, tanggal mulai aktif |
 | 6 | Surat Keterangan Kelakuan Baik | Sekolah | Data siswa, keperluan surat |
@@ -203,6 +203,12 @@ Template awal diambil dari contoh surat yang benar-benar dipakai client.
 - Lampiran yang disebut dalam isi surat wajib mempunyai isi.
 - Pratinjau A4 berubah langsung mengikuti isian.
 - Teks baku template hanya dapat diubah Admin TU.
+- Template adalah dokumen redaksi yang dapat di-CRUD Admin TU secara mandiri: nama, unit pemakai, kode dan sifat bawaan, label Perihal/Hal, sapaan pembuka, paragraf isi, tabel rincian kegiatan (hari/tanggal, waktu, tempat, acara, keterangan), penutup, mode lampiran (wajib/pilihan/tidak ada), aktif/nonaktif, dan duplikat.
+- Penanda isian (`{penerima}`, `{perihal}`, `{nama_kegiatan}`, `{hari_tanggal}`, `{waktu}`, `{tempat}`, `{keterangan}`, `{nama_pengaju}`, `{peran_pengaju}`, dan penanda field khusus) disisipkan lewat tombol klik di editor; pratinjau A4 editor berubah langsung memakai data contoh; penanda tidak dikenal menghalangi simpan.
+- Field formulir khusus per template diatur Admin TU: label, nama penanda, jenis teks pendek/teks panjang/tanggal/pilihan/daftar bernomor, wajib/pilihan, contoh isian. Field Keterangan berjenis daftar bernomor, guru menambah baris satu-satu dan tampil bernomor di surat.
+- Saat surat diajukan, redaksi hasil jadi dibekukan sebagai snapshot di surat; mengubah template sesudahnya tidak mengubah surat lama. Draft mengikuti template terbaru; pengajuan ulang sesudah revisi memperbarui snapshot.
+- Template yang sudah dipakai surat tidak dapat dihapus, hanya dinonaktifkan. Staff TU dan Guru hanya memakai template aktif.
+- Menu Surat Saya tampil untuk semua role termasuk Staff TU dan Admin TU, berisi draft/pengajuan/revisi/arsip buatan sendiri dengan tombol lanjutkan dan hapus draft.
 
 ## 9. Peta Menu
 

@@ -88,21 +88,125 @@
     { id: 'ttd-ketua-osis', unit_slug: 'osis', position_label: 'Ketua OSIS', person_name: '', nip: '', rank_label: '', rank_grade: '', is_active: true, signature_path: null, signature_width: 150, sort_order: 2 }
   ];
 
-  /* Template 12 sesuai PRD (termasuk pemberitahuan internal dari contoh TU 2026). units: unit yang boleh memakai template. */
+  /* Template surat: dokumen redaksi yang dapat di-CRUD Admin TU.
+   * body berisi paragraf dipisah baris kosong; penanda {nama} diganti
+   * isian formulir. fields adalah field khusus per template di luar
+   * field baku (penerima, perihal, nama kegiatan, tanggal, tempat). */
   const TEMPLATES = [
-    { slug: 'permohonan-peminjaman', name: 'Permohonan Peminjaman Alat/Tempat', units: ['sekolah'], code: '005', requires_participants: false, extra_label: 'Alat/tempat yang dipinjam', description: 'Memohon peminjaman alat atau izin pemakaian tempat untuk kegiatan.' },
-    { slug: 'permohonan-dispensasi', name: 'Permohonan Dispensasi', units: ['sekolah'], code: '005', requires_participants: false, extra_label: 'Nama yang dimohonkan dispensasi', description: 'Memohon izin/dispensasi kehadiran guru atau siswa.' },
-    { slug: 'undangan-kegiatan', name: 'Undangan Kegiatan', units: ['sekolah', 'dwp'], code: '005', requires_participants: false, extra_label: 'Dasar undangan', description: 'Mengundang penerima menghadiri kegiatan.' },
-    { slug: 'surat-tugas', name: 'Surat Tugas', units: ['sekolah', 'dwp'], code: '005', requires_participants: true, extra_label: 'Tugas yang diberikan', description: 'Menugaskan guru/siswa mengikuti kegiatan, dengan lampiran petugas.' },
-    { slug: 'keterangan-guru-aktif', name: 'Surat Keterangan Guru Aktif', units: ['sekolah'], code: '420', requires_participants: false, extra_label: 'Mata pelajaran dan tanggal mulai aktif', description: 'Menerangkan guru aktif mengajar di sekolah.', titled: true },
-    { slug: 'keterangan-kelakuan-baik', name: 'Surat Keterangan Kelakuan Baik', units: ['sekolah'], code: '420', requires_participants: false, extra_label: 'Keperluan surat', description: 'Menerangkan kelakuan baik siswa.', titled: true },
-    { slug: 'rekomendasi-lomba', name: 'Surat Rekomendasi Lomba/Kegiatan', units: ['sekolah'], code: '400.3', requires_participants: true, extra_label: 'Nama lomba/kegiatan', description: 'Memberikan rekomendasi siswa mengikuti lomba atau kegiatan.', titled: true },
-    { slug: 'pernyataan-anggota-dwp', name: 'Surat Pernyataan Anggota DWP', units: ['dwp'], code: '', requires_participants: true, extra_label: 'Keperluan pernyataan', description: 'Menyatakan daftar nama adalah anggota DWP, dengan lampiran peserta.', titled: true },
-    { slug: 'ucapan-terima-kasih', name: 'Ucapan Terima Kasih', units: ['sekolah'], code: '005', requires_participants: false, extra_label: 'Dukungan yang diberikan', description: 'Mengucapkan terima kasih atas dukungan kegiatan.' },
-    { slug: 'permohonan-pemateri', name: 'Permohonan Pemateri/Narasumber', units: ['osis', 'sekolah'], code: '005', requires_participants: false, extra_label: 'Materi yang dimohonkan', description: 'Memohon kesediaan menjadi pemateri kegiatan.' },
-    { slug: 'pemberitahuan-kegiatan-internal', name: 'Pemberitahuan Kegiatan Internal', units: ['sekolah'], code: '400.3.8', requires_participants: false, extra_label: 'Keterangan (ketentuan kehadiran/pakaian)', description: 'Memberitahukan rapat dinas, upacara hari besar, purna siswa, dan kegiatan internal kepada Dewan Guru dan Staf TAS.' },
-    { slug: 'surat-umum', name: 'Surat Umum Terstruktur', units: ['sekolah', 'dwp', 'osis'], code: '005', requires_participants: false, extra_label: 'Isi utama surat', description: 'Surat umum dengan pembuka, isi utama, dan penutup terstruktur.' }
+    {
+      slug: 'permohonan-peminjaman', name: 'Permohonan Peminjaman Alat/Tempat',
+      units: ['sekolah'], code: '005', sifat: 'penting', meta_label: 'Perihal',
+      opening: 'Dengan hormat,', show_detail_table: true, participants_mode: 'pilihan',
+      description: 'Memohon peminjaman alat atau izin pemakaian tempat untuk kegiatan.',
+      fields: [{ key: 'alat_dipinjam', label: 'Alat/tempat yang dipinjam', type: 'textarea', required: true, placeholder: 'Contoh: 11 set tenda UMKM' }],
+      body: 'Sehubungan dengan kegiatan {nama_kegiatan} yang akan dilaksanakan pada waktu dan tempat sebagaimana tersebut di bawah ini, kami bermaksud mengajukan permohonan peminjaman kepada Bapak/Ibu.\n\nAdapun yang kami mohon untuk dipinjam adalah: {alat_dipinjam}.\n\nBesar harapan kami Bapak/Ibu berkenan memberikan izin atas permohonan peminjaman tersebut.',
+      closing: 'Demikian surat ini kami sampaikan. Atas perhatian dan perkenan Bapak/Ibu, kami mengucapkan terima kasih.'
+    },
+    {
+      slug: 'permohonan-dispensasi', name: 'Permohonan Dispensasi',
+      units: ['sekolah'], code: '005', sifat: 'penting', meta_label: 'Perihal',
+      opening: 'Dengan hormat,', show_detail_table: true, participants_mode: 'pilihan',
+      description: 'Memohon izin/dispensasi kehadiran guru atau siswa.',
+      fields: [{ key: 'nama_dispensasi', label: 'Nama yang dimohonkan dispensasi', type: 'textarea', required: true, placeholder: 'Contoh: guru pendamping kegiatan' }],
+      body: 'Sehubungan dengan kegiatan {nama_kegiatan}, kami memohon Bapak/Ibu berkenan memberikan dispensasi kepada: {nama_dispensasi}.\n\nDispensasi tersebut diperlukan untuk mengikuti kegiatan sebagaimana tersebut di bawah ini.',
+      closing: 'Demikian surat ini kami sampaikan. Atas perhatian dan perkenan Bapak/Ibu, kami mengucapkan terima kasih.'
+    },
+    {
+      slug: 'undangan-kegiatan', name: 'Undangan Kegiatan',
+      units: ['sekolah', 'dwp'], code: '005', sifat: 'penting', meta_label: 'Perihal',
+      opening: '', show_detail_table: true, participants_mode: 'pilihan',
+      description: 'Mengundang penerima menghadiri kegiatan.',
+      fields: [{ key: 'keterangan', label: 'Keterangan (ketentuan kehadiran/pakaian)', type: 'list', required: false, placeholder: 'Contoh: hadir tepat waktu' }],
+      body: 'Dengan hormat, kami mengundang Bapak/Ibu untuk menghadiri kegiatan {nama_kegiatan} yang akan dilaksanakan pada waktu dan tempat sebagaimana tersebut di bawah ini.\n\nMengingat pentingnya kegiatan tersebut, kami mohon kehadiran Bapak/Ibu tepat pada waktunya.',
+      closing: 'Demikian surat ini kami sampaikan. Atas perhatian dan perkenan Bapak/Ibu, kami mengucapkan terima kasih.'
+    },
+    {
+      slug: 'surat-tugas', name: 'Surat Tugas',
+      units: ['sekolah', 'dwp'], code: '005', sifat: 'penting', meta_label: 'Perihal',
+      opening: 'Dengan hormat,', show_detail_table: true, participants_mode: 'wajib',
+      description: 'Menugaskan guru/siswa mengikuti kegiatan, dengan lampiran petugas.',
+      fields: [{ key: 'tugas_diberikan', label: 'Tugas yang diberikan', type: 'textarea', required: true, placeholder: 'Contoh: mengikuti pelatihan kurikulum' }],
+      body: 'Yang bertanda tangan di bawah ini memberikan tugas kepada nama-nama yang tercantum pada lampiran surat ini untuk melaksanakan {tugas_diberikan}.\n\nTugas tersebut dilaksanakan pada waktu dan tempat sebagaimana tersebut di bawah ini. Setelah selesai, yang bersangkutan wajib melaporkan hasilnya.',
+      closing: 'Demikian surat tugas ini disampaikan untuk dilaksanakan dengan penuh tanggung jawab.'
+    },
+    {
+      slug: 'keterangan-guru-aktif', name: 'Surat Keterangan Guru Aktif',
+      units: ['sekolah'], code: '420', sifat: 'penting', meta_label: 'Perihal', titled: true,
+      opening: '', show_detail_table: false, participants_mode: 'pilihan',
+      description: 'Menerangkan guru aktif mengajar di sekolah.',
+      fields: [{ key: 'mapel_mulai', label: 'Mata pelajaran dan tanggal mulai aktif', type: 'textarea', required: false, placeholder: 'Contoh: mata pelajaran Matematika sejak 1 Juli 2020' }],
+      body: 'Yang bertanda tangan di bawah ini menerangkan bahwa guru yang namanya tercantum dalam surat ini adalah guru aktif di SMA Negeri 1 Bancar.\n\nKeterangan tambahan: {mapel_mulai}.',
+      closing: 'Demikian surat keterangan ini dibuat dengan sebenarnya agar dapat dipergunakan sebagaimana mestinya.'
+    },
+    {
+      slug: 'keterangan-kelakuan-baik', name: 'Surat Keterangan Kelakuan Baik',
+      units: ['sekolah'], code: '420', sifat: 'penting', meta_label: 'Perihal', titled: true,
+      opening: '', show_detail_table: false, participants_mode: 'pilihan',
+      description: 'Menerangkan kelakuan baik siswa.',
+      fields: [{ key: 'keperluan', label: 'Keperluan surat', type: 'text', required: true, placeholder: 'Contoh: persyaratan beasiswa' }],
+      body: 'Yang bertanda tangan di bawah ini menerangkan bahwa siswa yang namanya tercantum dalam surat ini berkelakuan baik selama menjadi siswa SMA Negeri 1 Bancar.\n\nSurat keterangan ini dibuat untuk keperluan: {keperluan}.',
+      closing: 'Demikian surat keterangan ini dibuat dengan sebenarnya agar dapat dipergunakan sebagaimana mestinya.'
+    },
+    {
+      slug: 'rekomendasi-lomba', name: 'Surat Rekomendasi Lomba/Kegiatan',
+      units: ['sekolah'], code: '400.3', sifat: 'penting', meta_label: 'Perihal', titled: true,
+      opening: '', show_detail_table: false, participants_mode: 'wajib',
+      description: 'Memberikan rekomendasi siswa mengikuti lomba atau kegiatan.',
+      fields: [{ key: 'nama_lomba', label: 'Nama lomba/kegiatan', type: 'text', required: true, placeholder: 'Contoh: Lomba Debat Bahasa Indonesia' }],
+      body: 'Yang bertanda tangan di bawah ini memberikan rekomendasi kepada siswa-siswa yang namanya tercantum pada lampiran surat ini untuk mengikuti {nama_lomba}.\n\nRekomendasi ini diberikan berdasarkan pertimbangan kemampuan dan kesiapan siswa yang bersangkutan.',
+      closing: 'Demikian surat rekomendasi ini dibuat agar dapat dipergunakan sebagaimana mestinya.'
+    },
+    {
+      slug: 'pernyataan-anggota-dwp', name: 'Surat Pernyataan Anggota DWP',
+      units: ['dwp'], code: '', sifat: 'penting', meta_label: 'Perihal', titled: true,
+      opening: '', show_detail_table: false, participants_mode: 'wajib',
+      description: 'Menyatakan daftar nama adalah anggota DWP, dengan lampiran peserta.',
+      fields: [{ key: 'keperluan', label: 'Keperluan pernyataan', type: 'text', required: false, placeholder: 'Contoh: kelengkapan administrasi lomba' }],
+      body: 'Menyatakan bahwa nama-nama yang terlampir pada halaman lampiran adalah betul-betul Anggota Dharma Wanita Persatuan SMA Negeri 1 Bancar terhitung sampai saat ini.\n\nSurat pernyataan ini dibuat untuk keperluan: {keperluan}.',
+      closing: 'Demikian surat pernyataan ini saya buat dengan sebagaimana mestinya. Apabila terbukti telah melanggar ketentuan, saya bersedia menerima sanksi sesuai peraturan yang berlaku.'
+    },
+    {
+      slug: 'ucapan-terima-kasih', name: 'Ucapan Terima Kasih',
+      units: ['sekolah'], code: '005', sifat: 'biasa', meta_label: 'Perihal',
+      opening: 'Dengan hormat,', show_detail_table: false, participants_mode: 'pilihan',
+      description: 'Mengucapkan terima kasih atas dukungan kegiatan.',
+      fields: [{ key: 'dukungan', label: 'Dukungan yang diberikan', type: 'textarea', required: true, placeholder: 'Contoh: dukungan sarana kegiatan' }],
+      body: 'Puji syukur kami panjatkan atas terselenggaranya kegiatan {nama_kegiatan} dengan baik dan lancar.\n\nSehubungan dengan hal tersebut, kami segenap keluarga besar SMA Negeri 1 Bancar mengucapkan terima kasih yang sebesar-besarnya atas {dukungan}.\n\nSemoga kebaikan Bapak/Ibu mendapat balasan yang berlipat ganda.',
+      closing: 'Demikian surat ini kami sampaikan. Atas perhatian dan perkenan Bapak/Ibu, kami mengucapkan terima kasih.'
+    },
+    {
+      slug: 'permohonan-pemateri', name: 'Permohonan Pemateri/Narasumber',
+      units: ['osis', 'sekolah'], code: '005', sifat: 'penting', meta_label: 'Perihal',
+      opening: 'Dengan hormat,', show_detail_table: true, participants_mode: 'pilihan',
+      description: 'Memohon kesediaan menjadi pemateri kegiatan.',
+      fields: [{ key: 'materi', label: 'Materi yang dimohonkan', type: 'textarea', required: true, placeholder: 'Contoh: kepemimpinan dan organisasi siswa' }],
+      body: 'Sehubungan dengan akan diselenggarakannya kegiatan {nama_kegiatan}, dengan ini kami mengajukan permohonan kepada Bapak/Ibu untuk menjadi narasumber/pemateri pada kegiatan tersebut.\n\nMateri yang kami mohonkan adalah: {materi}. Adapun kegiatan akan kami laksanakan pada waktu dan tempat sebagaimana tersebut di bawah ini.',
+      closing: 'Demikian surat ini kami sampaikan. Atas perhatian dan perkenan Bapak/Ibu, kami mengucapkan terima kasih.'
+    },
+    {
+      slug: 'pemberitahuan-kegiatan-internal', name: 'Pemberitahuan Kegiatan Internal',
+      units: ['sekolah'], code: '400.3.8', sifat: 'penting', meta_label: 'Hal',
+      opening: '', show_detail_table: true, participants_mode: 'tidak',
+      description: 'Memberitahukan rapat dinas, upacara hari besar, purna siswa, dan kegiatan internal kepada Dewan Guru dan Staf TAS.',
+      fields: [{ key: 'keterangan', label: 'Keterangan (ketentuan kehadiran/pakaian)', type: 'list', required: false, placeholder: 'Contoh: hadir tepat waktu' }],
+      body: 'Mengharap dengan hormat kehadiran Saudara (i) {penerima} SMA Negeri 1 Bancar pada:',
+      closing: 'Demikian atas kehadiran Saudara (i) disampaikan terima kasih.'
+    },
+    {
+      slug: 'surat-umum', name: 'Surat Umum Terstruktur',
+      units: ['sekolah', 'dwp', 'osis'], code: '005', sifat: 'biasa', meta_label: 'Perihal',
+      opening: 'Dengan hormat,', show_detail_table: false, participants_mode: 'pilihan',
+      description: 'Surat umum dengan pembuka, isi utama, dan penutup terstruktur.',
+      fields: [{ key: 'isi_utama', label: 'Isi utama surat', type: 'textarea', required: true, placeholder: 'Tulis isi utama surat' }],
+      body: 'Sehubungan dengan kegiatan {nama_kegiatan}, kami menyampaikan surat ini kepada Bapak/Ibu.\n\n{isi_utama}',
+      closing: 'Demikian surat ini kami sampaikan. Atas perhatian dan perkenan Bapak/Ibu, kami mengucapkan terima kasih.'
+    }
   ];
+  TEMPLATES.forEach((t, i) => {
+    t.is_active = true;
+    t.sort_order = i + 1;
+    t.requires_participants = t.participants_mode === 'wajib';
+  });
 
   const DEMO_USERS = {
     guru: { id: 'demo-guru', full_name: 'Rina Anggraini, S.Pd.', role: 'guru', phone: '080012345678' },
@@ -136,7 +240,7 @@
       event_start: isoDaysFromNow(3, 8), event_end: isoDaysFromNow(3, 12),
       location: 'SMA Negeri 1 Bancar', form_data: {}, participants: [],
       status: 'draft', series_key: null, sequence_number: null, number_full: null,
-      history: [], reviews: [], files: [], cancel_reason: null,
+      history: [], reviews: [], files: [], cancel_reason: null, body_snapshot: null,
       submitted_at: null, created_at: isoDaysFromNow(-1, 9), updated_at: isoDaysFromNow(-1, 9)
     }, o);
     const hist = (to, by, note, days) => ({ from_status: null, to_status: to, changed_by_name: by, note: note || '', created_at: isoDaysFromNow(days || 0, 9) });
@@ -149,7 +253,7 @@
         applicant_role: 'Panitia P5', status: 'diajukan',
         series_key: 'sekolah:005:' + year + ':-', sequence_number: 137,
         number_full: '005/137/101.6.22.6/' + year, submitted_at: isoHoursAgo(2),
-        form_data: { activity: 'Gelar Karya P5 dan Unjuk Kreativitas Siswa', extra: '11 set tenda UMKM' },
+        form_data: { activity: 'Gelar Karya P5 dan Unjuk Kreativitas Siswa', alat_dipinjam: '11 set tenda UMKM', sifat: 'penting' },
         history: [histAt('diajukan', DEMO_USERS.guru.full_name, 'Nomor terkunci: 005/137/101.6.22.6/' + year, isoHoursAgo(2))]
       }),
       mk({
@@ -158,7 +262,7 @@
         applicant_role: 'Panitia Istigotsah', status: 'perlu_revisi',
         series_key: 'sekolah:005:' + year + ':-', sequence_number: 136,
         number_full: '005/136/101.6.22.6/' + year, submitted_at: isoDaysFromNow(-1, 8),
-        form_data: { activity: 'Istigotsah menjelang ujian kelas XII', extra: 'Guru pendamping kegiatan' },
+        form_data: { activity: 'Istigotsah menjelang ujian kelas XII', nama_dispensasi: 'Guru pendamping kegiatan', sifat: 'penting' },
         reviews: [{ action: 'minta_revisi', reviewer_name: DEMO_USERS.staff_tu.full_name, note: 'Tanggal kegiatan belum sesuai jadwal sekolah, mohon diperbaiki.', created_at: isoDaysFromNow(-1, 10) }],
         history: [hist('diajukan', DEMO_USERS.guru.full_name, 'Nomor terkunci: 005/136/101.6.22.6/' + year, -1),
                   hist('perlu_revisi', DEMO_USERS.staff_tu.full_name, 'Tanggal kegiatan belum sesuai jadwal sekolah, mohon diperbaiki.', -1)]
@@ -167,7 +271,7 @@
         id: 'demo-surat-draft', template_slug: 'ucapan-terima-kasih',
         recipient_name: 'Bapak Kepala SMP Negeri 2 Semanding', subject: 'Ucapan Terima Kasih',
         applicant_role: 'Panitia Pelepasan Kelas XII', status: 'draft',
-        form_data: { activity: 'Pelepasan dan Apresiasi Kelas XII', extra: 'Dukungan sarana kegiatan' }
+        form_data: { activity: 'Pelepasan dan Apresiasi Kelas XII', dukungan: 'dukungan sarana kegiatan', sifat: 'biasa' }
       }),
       mk({
         id: 'demo-surat-guru-lain', template_slug: 'rekomendasi-lomba', classification_code: '400.3',
@@ -176,7 +280,7 @@
         subject: 'Surat Rekomendasi Lomba Debat', status: 'diajukan',
         series_key: 'sekolah:400.3:' + year + ':-', sequence_number: 78,
         number_full: '400.3/078/101.6.22.6/' + year, submitted_at: isoHoursAgo(3),
-        form_data: { activity: 'Lomba Debat Bahasa Indonesia tingkat kabupaten', extra: 'Lomba Debat Bahasa Indonesia' },
+        form_data: { activity: 'Lomba Debat Bahasa Indonesia tingkat kabupaten', nama_lomba: 'Lomba Debat Bahasa Indonesia', sifat: 'penting' },
         participants: [
           { full_name: 'Siswa Contoh Satu', class_or_position: 'XI-1', organization_role: 'Peserta' },
           { full_name: 'Siswa Contoh Dua', class_or_position: 'XI-2', organization_role: 'Peserta' }
@@ -190,7 +294,7 @@
         subject: 'Surat Pernyataan Anggota DWP', status: 'disetujui_tu',
         series_key: 'dwp:-:' + year + ':-', sequence_number: 12,
         number_full: '012/DWP.SMAN1BANCAR/' + year, submitted_at: isoDaysFromNow(-2, 8),
-        form_data: { activity: 'Lomba Paduan Suara DWP', extra: 'Kelengkapan administrasi lomba' },
+        form_data: { activity: 'Lomba Paduan Suara DWP', keperluan: 'kelengkapan administrasi lomba', sifat: 'penting' },
         participants: [
           { full_name: 'Anggota Contoh Satu', class_or_position: '', organization_role: 'Anggota' },
           { full_name: 'Anggota Contoh Dua', class_or_position: '', organization_role: 'Bendahara' },
@@ -207,7 +311,7 @@
         status: 'terbit', series_key: 'osis:LDK-OSIS:' + year + ':-', sequence_number: 2,
         number_full: '002/LDK-OSIS/OSIS.SMAN1BANCAR/' + roman(new Date().getMonth() + 1) + '/' + year,
         submitted_at: isoDaysFromNow(-4, 8),
-        form_data: { activity: 'Latihan Dasar Kepemimpinan Siswa (LDKS)', extra: 'Kepemimpinan dan organisasi siswa' },
+        form_data: { activity: 'Latihan Dasar Kepemimpinan Siswa (LDKS)', materi: 'kepemimpinan dan organisasi siswa', sifat: 'penting' },
         history: [hist('diajukan', 'Bagas Contoh', 'Nomor terkunci.', -4),
                   hist('disetujui_tu', DEMO_USERS.staff_tu.full_name, '', -4),
                   hist('terbit', DEMO_USERS.staff_tu.full_name, 'Sudah ditandatangani.', -3)]
@@ -219,7 +323,7 @@
         series_key: 'sekolah:005:' + year + ':-', sequence_number: 135,
         number_full: '005/135/101.6.22.6/' + year, submitted_at: isoDaysFromNow(-3, 8),
         cancel_reason: 'Kegiatan ditunda, undangan diterbitkan ulang dengan jadwal baru.',
-        form_data: { activity: 'Sosialisasi program sekolah', extra: 'Program kerja tahun ajaran berjalan' },
+        form_data: { activity: 'Sosialisasi program sekolah', keterangan: ['hadir tepat waktu'], sifat: 'penting' },
         history: [hist('diajukan', DEMO_USERS.guru.full_name, 'Nomor terkunci: 005/135/101.6.22.6/' + year, -3),
                   hist('batal', DEMO_USERS.staff_tu.full_name, 'Kegiatan ditunda, undangan diterbitkan ulang dengan jadwal baru.', -3)]
       })

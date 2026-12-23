@@ -171,6 +171,7 @@
     '.letter-recipient .indent{margin-left:28px}',
     '.event-table{border-collapse:collapse;margin:8px 0 12px 28px}',
     '.event-table td{padding:1px 8px 1px 0;vertical-align:top}',
+    '.ket-list{margin:0;padding-left:18px}',
     '.sign-row{display:flex;justify-content:flex-end;margin-top:22px}',
     '.sign-row.sign-two{justify-content:space-between;gap:24px}',
     '.sign-block{min-width:230px;position:relative}',
@@ -226,9 +227,9 @@
   }
 
   /* Render pratinjau surat menjadi canvas resolusi tinggi. */
-  async function renderLetterCanvas(letter, store) {
+  async function renderLetterCanvas(letter, store, opts) {
     const html2canvas = await loadHtml2Canvas();
-    const html = window.TU_LETTER.previewHTML(letter, store);
+    const html = window.TU_LETTER.previewHTML(letter, store, opts);
     const holder = document.createElement('div');
     holder.style.cssText = 'position:absolute;left:-10000px;top:0;width:794px;background:#fff;';
     holder.innerHTML = '<style>' + EXPORT_CSS + '</style>' + html;
@@ -269,14 +270,14 @@
     });
   }
 
-  async function exportJpg(letter, store) {
-    const canvas = await renderLetterCanvas(letter, store);
+  async function exportJpg(letter, store, opts) {
+    const canvas = await renderLetterCanvas(letter, store, opts);
     return canvasToBlob(canvas, 'image/jpeg', 0.92);
   }
 
   /* PDF mandiri: gambar JPEG halaman A4 disematkan apa adanya. */
-  async function exportPdf(letter, store) {
-    const canvas = await renderLetterCanvas(letter, store);
+  async function exportPdf(letter, store, opts) {
+    const canvas = await renderLetterCanvas(letter, store, opts);
     const pageW = 595.28, pageH = 841.89; // A4 dalam pt
     const sliceH = Math.floor(canvas.width * pageH / pageW);
     const pages = [];

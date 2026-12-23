@@ -39,91 +39,187 @@
       + String(d.getMinutes()).padStart(2, '0') + ' WIB';
   }
 
-  function bodyParagraphs(letter, template) {
+  /* Penanda baku yang dapat disisipkan Admin ke redaksi template,
+   * di luar penanda field khusus template itu sendiri. */
+  const STANDARD_PLACEHOLDERS = [
+    { key: 'penerima', label: 'Penerima surat' },
+    { key: 'perihal', label: 'Perihal/Hal' },
+    { key: 'nama_kegiatan', label: 'Nama kegiatan' },
+    { key: 'hari_tanggal', label: 'Hari, tanggal kegiatan' },
+    { key: 'tanggal_kegiatan', label: 'Tanggal kegiatan' },
+    { key: 'waktu', label: 'Waktu kegiatan' },
+    { key: 'tempat', label: 'Tempat kegiatan' },
+    { key: 'keterangan', label: 'Keterangan (daftar)' },
+    { key: 'nama_pengaju', label: 'Nama pengaju' },
+    { key: 'peran_pengaju', label: 'Peran pengaju' },
+    { key: 'tanggal_surat', label: 'Tanggal surat' },
+    { key: 'nomor_surat', label: 'Nomor surat' },
+    { key: 'unit', label: 'Unit penerbit' }
+  ];
+
+  function keteranganList(letter) {
     const f = letter.form_data || {};
-    const activity = f.activity || letter.subject || 'kegiatan sekolah';
-    const extra = f.extra || '';
-    const slug = letter.template_slug;
-    const opening = 'Dengan hormat,';
-    let paras = [];
-    if (slug === 'permohonan-peminjaman') {
-      paras = [
-        'Berdasarkan program kerja sekolah dalam kegiatan ' + activity + ' yang akan dilaksanakan pada waktu dan tempat sebagaimana tersebut di bawah ini, kami bermaksud mengajukan permohonan peminjaman kepada Bapak/Ibu.',
-        'Adapun yang kami mohon untuk dipinjam adalah: ' + (extra || '-') + '.',
-        'Besar harapan kami Bapak/Ibu berkenan memberikan izin atas permohonan peminjaman tersebut.'
-      ];
-    } else if (slug === 'permohonan-dispensasi') {
-      paras = [
-        'Berdasarkan program kerja sekolah tentang kegiatan ' + activity + ', kami memohon Bapak/Ibu berkenan memberikan dispensasi kepada: ' + (extra || '-') + '.',
-        'Dispensasi tersebut diperlukan untuk mengikuti kegiatan sebagaimana tersebut di bawah ini.'
-      ];
-    } else if (slug === 'undangan-kegiatan') {
-      paras = [
-        'Berdasarkan ' + (extra || 'program kerja sekolah') + ', kami mengundang Bapak/Ibu untuk menghadiri kegiatan ' + activity + ' yang akan dilaksanakan pada waktu dan tempat sebagaimana tersebut di bawah ini.',
-        'Mengingat pentingnya kegiatan tersebut, kami mohon kehadiran Bapak/Ibu tepat pada waktunya.'
-      ];
-    } else if (slug === 'pemberitahuan-kegiatan-internal') {
-      paras = [
-        'Mengharap dengan hormat kehadiran Saudara (i) ' + (letter.recipient_name || 'Dewan Guru dan Staf TAS') + ' SMA Negeri 1 Bancar pada:'
-      ];
-    } else if (slug === 'surat-tugas') {
-      paras = [
-        'Yang bertanda tangan di bawah ini memberikan tugas kepada nama-nama yang tercantum pada lampiran surat ini untuk melaksanakan ' + (extra || activity) + '.',
-        'Tugas tersebut dilaksanakan pada waktu dan tempat sebagaimana tersebut di bawah ini. Setelah selesai, yang bersangkutan wajib melaporkan hasilnya.'
-      ];
-    } else if (slug === 'keterangan-guru-aktif') {
-      paras = [
-        'Yang bertanda tangan di bawah ini menerangkan bahwa guru yang namanya tercantum dalam surat ini adalah guru aktif di SMA Negeri 1 Bancar.',
-        'Keterangan tambahan: ' + (extra || '-') + '.',
-        'Demikian surat keterangan ini dibuat dengan sebenarnya agar dapat dipergunakan sebagaimana mestinya.'
-      ];
-    } else if (slug === 'keterangan-kelakuan-baik') {
-      paras = [
-        'Yang bertanda tangan di bawah ini menerangkan bahwa siswa yang namanya tercantum dalam surat ini berkelakuan baik selama menjadi siswa SMA Negeri 1 Bancar.',
-        'Surat keterangan ini dibuat untuk keperluan: ' + (extra || '-') + '.',
-        'Demikian surat keterangan ini dibuat dengan sebenarnya agar dapat dipergunakan sebagaimana mestinya.'
-      ];
-    } else if (slug === 'rekomendasi-lomba') {
-      paras = [
-        'Yang bertanda tangan di bawah ini memberikan rekomendasi kepada siswa-siswa yang namanya tercantum pada lampiran surat ini untuk mengikuti ' + (extra || activity) + '.',
-        'Rekomendasi ini diberikan berdasarkan pertimbangan kemampuan dan kesiapan siswa yang bersangkutan.'
-      ];
-    } else if (slug === 'pernyataan-anggota-dwp') {
-      paras = [
-        'Menyatakan bahwa nama-nama yang terlampir pada halaman lampiran adalah betul-betul Anggota Dharma Wanita Persatuan SMA Negeri 1 Bancar terhitung sampai saat ini.',
-        'Demikian surat pernyataan ini saya buat dengan sebagaimana mestinya. Apabila terbukti telah melanggar ketentuan, saya bersedia menerima sanksi sesuai peraturan yang berlaku.'
-      ];
-    } else if (slug === 'ucapan-terima-kasih') {
-      paras = [
-        'Puji syukur kami panjatkan atas terselenggaranya kegiatan ' + activity + ' dengan baik dan lancar.',
-        'Sehubungan dengan hal tersebut, kami segenap keluarga besar SMA Negeri 1 Bancar mengucapkan terima kasih yang sebesar-besarnya atas ' + (extra || 'dukungan yang telah diberikan') + '.',
-        'Semoga kebaikan Bapak/Ibu mendapat balasan yang berlipat ganda.'
-      ];
-    } else if (slug === 'permohonan-pemateri') {
-      paras = [
-        'Sehubungan dengan akan diselenggarakannya kegiatan ' + activity + ', dengan ini kami mengajukan permohonan kepada Bapak/Ibu untuk menjadi narasumber/pemateri pada kegiatan tersebut.',
-        'Materi yang kami mohonkan adalah: ' + (extra || '-') + '. Adapun kegiatan akan kami laksanakan pada waktu dan tempat sebagaimana tersebut di bawah ini.'
-      ];
-    } else {
-      paras = [
-        'Sehubungan dengan kegiatan ' + activity + ', kami menyampaikan surat ini kepada Bapak/Ibu.',
-        extra || 'Demikian surat ini kami sampaikan untuk menjadi perhatian.'
-      ];
+    let raw = f.keterangan;
+    if (raw == null && letter.template_slug === 'pemberitahuan-kegiatan-internal') raw = f.extra;
+    if (Array.isArray(raw)) return raw.map((x) => String(x).trim()).filter(Boolean);
+    if (typeof raw === 'string') {
+      return raw.split(/\n|;/).map((x) => x.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
     }
-    const closing = slug.indexOf('keterangan') === 0 || slug === 'pernyataan-anggota-dwp'
-      ? null
-      : slug === 'pemberitahuan-kegiatan-internal'
-        ? 'Demikian atas kehadiran Saudara (i) disampaikan terima kasih.'
-        : 'Demikian surat ini kami sampaikan. Atas perhatian dan perkenan Bapak/Ibu, kami mengucapkan terima kasih.';
-    return { opening, paras, closing };
+    return [];
   }
 
-  function previewHTML(letter, store) {
+  function fieldValueText(letter, field) {
+    const f = letter.form_data || {};
+    let v = f[field.key];
+    if (v == null && f.extra != null && field.key !== 'keterangan') v = f.extra;
+    if (v == null) return '';
+    if (field.type === 'list') {
+      const items = Array.isArray(v) ? v : String(v).split(/\n|;/);
+      return items.map((x) => String(x).trim()).filter(Boolean).join('; ');
+    }
+    if (field.type === 'date' && v) return fmtDateShort(v);
+    return String(v);
+  }
+
+  function placeholderValues(letter, template, store) {
+    const f = letter.form_data || {};
+    const unit = store && store.unitBySlug ? store.unitBySlug(letter.unit_slug) : null;
+    const values = {
+      penerima: letter.recipient_name || '',
+      perihal: letter.subject || '',
+      nama_kegiatan: f.activity || letter.subject || '',
+      hari_tanggal: letter.event_start ? fmtDate(letter.event_start) : '',
+      tanggal_kegiatan: letter.event_start ? fmtDateShort(letter.event_start) : '',
+      waktu: letter.event_start
+        ? fmtTime(letter.event_start).replace('Pukul ', '')
+          + (letter.event_end ? ' s.d. ' + fmtTime(letter.event_end).replace('Pukul ', '') : ' s.d. selesai')
+        : '',
+      tempat: letter.location || '',
+      keterangan: keteranganList(letter).join('; '),
+      nama_pengaju: letter.creator_name || '',
+      peran_pengaju: letter.applicant_role || '',
+      tanggal_surat: fmtDateShort(letter.letter_date),
+      nomor_surat: letter.number_full || '',
+      unit: unit ? unit.name : (letter.unit_slug || '')
+    };
+    ((template && template.fields) || []).forEach((field) => {
+      values[field.key] = fieldValueText(letter, field);
+    });
+    return values;
+  }
+
+  function fillPlaceholders(text, values) {
+    return String(text || '').replace(/\{([a-z0-9_]+)\}/gi, (m, key) => {
+      const k = key.toLowerCase();
+      return Object.prototype.hasOwnProperty.call(values, k) ? values[k] : m;
+    });
+  }
+
+  function findPlaceholders(text) {
+    const found = [];
+    String(text || '').replace(/\{([a-z0-9_]+)\}/gi, (m, key) => {
+      found.push(key.toLowerCase());
+      return m;
+    });
+    return found;
+  }
+
+  /* Penanda yang tidak dikenal template: bukan penanda baku dan bukan
+   * field khusus template. Dipakai editor untuk menolak simpan. */
+  function unknownPlaceholders(template) {
+    const known = new Set(STANDARD_PLACEHOLDERS.map((x) => x.key));
+    ((template && template.fields) || []).forEach((f) => known.add(f.key));
+    const texts = [template && template.opening, template && template.body,
+      template && template.closing].join('\n');
+    return Array.from(new Set(findPlaceholders(texts).filter((k) => !known.has(k))));
+  }
+
+  function splitParagraphs(body) {
+    return String(body || '').split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+  }
+
+  /* Redaksi hasil jadi dari template + isian surat. */
+  function renderTemplateBody(letter, template, store) {
+    const values = placeholderValues(letter, template, store);
+    return {
+      opening: fillPlaceholders(template.opening || '', values).trim(),
+      paras: splitParagraphs(template.body).map((p) => fillPlaceholders(p, values)),
+      closing: fillPlaceholders(template.closing || '', values).trim() || null,
+      show_detail_table: template.show_detail_table !== false,
+      meta_label: template.meta_label || 'Perihal',
+      titled: !!template.titled,
+      template_name: template.name || '',
+      sifat: (letter.form_data && letter.form_data.sifat) || template.sifat || 'penting',
+      keterangan: keteranganList(letter),
+      list_rows: ((template.fields || []).filter((f) => f.type === 'list' && f.key !== 'keterangan')
+        .map((f) => {
+          const v = (letter.form_data || {})[f.key];
+          const items = Array.isArray(v) ? v : String(v || '').split(/\n|;/);
+          return {
+            label: f.label,
+            items: items.map((x) => String(x).trim()).filter(Boolean)
+          };
+        }).filter((r) => r.items.length)),
+      activity: (letter.form_data || {}).activity || letter.subject || ''
+    };
+  }
+
+  /* Snapshot redaksi dibekukan saat surat diajukan; mengubah template
+   * sesudahnya tidak mengubah surat yang sudah diajukan/terbit. */
+  function makeSnapshot(letter, template, store) {
+    return JSON.stringify(renderTemplateBody(letter, template, store));
+  }
+  function parseSnapshot(letter) {
+    const raw = letter && letter.body_snapshot;
+    if (!raw) return null;
+    if (typeof raw === 'object') return raw;
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && Array.isArray(parsed.paras) ? parsed : null;
+    } catch (e) { return null; }
+  }
+
+  /* Cadangan surat lama tanpa snapshot dan template tanpa redaksi:
+   * redaksi generik dari field lama, bukan cabang per slug. */
+  function legacyBody(letter, template) {
+    const f = letter.form_data || {};
+    const activity = f.activity || letter.subject || 'kegiatan sekolah';
+    return {
+      opening: 'Dengan hormat,',
+      paras: [
+        'Sehubungan dengan kegiatan ' + activity + ', kami menyampaikan surat ini kepada Bapak/Ibu.',
+        f.extra || 'Demikian surat ini kami sampaikan untuk menjadi perhatian.'
+      ],
+      closing: 'Demikian surat ini kami sampaikan. Atas perhatian dan perkenan Bapak/Ibu, kami mengucapkan terima kasih.',
+      show_detail_table: true,
+      meta_label: letter.template_slug === 'pemberitahuan-kegiatan-internal' ? 'Hal' : 'Perihal',
+      titled: !!(template && template.titled),
+      template_name: (template && template.name) || '',
+      sifat: f.sifat || 'penting',
+      keterangan: keteranganList(letter),
+      activity
+    };
+  }
+
+  /* Sumber redaksi surat: snapshot untuk surat yang sudah diajukan,
+   * template terbaru untuk draft (dan pratinjau wizard yang memaksa
+   * memakai template agar revisi isian langsung terlihat). */
+  function bodyParagraphs(letter, template, store, forceTemplate) {
+    const tpl = template || {};
+    if (!forceTemplate && letter.status && letter.status !== 'draft') {
+      const snap = parseSnapshot(letter);
+      if (snap) return snap;
+    }
+    if (tpl.body) return renderTemplateBody(letter, tpl, store);
+    return legacyBody(letter, tpl);
+  }
+
+  function previewHTML(letter, store, opts) {
     const unit = store.unitBySlug(letter.unit_slug) || D.UNITS[0];
     const template = store.templateBySlug(letter.template_slug) || {};
     const signatories = store.signatoriesOf(letter.unit_slug);
     const lh = unit.letterhead || { lines: [], address: '', contact: '' };
-    const body = bodyParagraphs(letter, template);
+    const body = bodyParagraphs(letter, template, store, opts && opts.forceTemplate);
     const lampiran = letter.participants && letter.participants.length
       ? '1 (satu) berkas' : '-';
     const kopLogo = letter.unit_slug === 'sekolah'
@@ -135,30 +231,41 @@
       + '</div></div><div class="kop-rule"></div>';
 
     let meta;
-    if (template.titled) {
-      meta = '<div class="letter-title">' + esc((template.name || letter.subject).toUpperCase()) + '</div>'
+    if (body.titled) {
+      meta = '<div class="letter-title">' + esc((body.template_name || template.name || letter.subject).toUpperCase()) + '</div>'
         + '<div class="letter-number">Nomor: ' + esc(letter.number_full || '— (terkunci saat diajukan)') + '</div>';
     } else {
       meta = '<table class="letter-meta"><tbody>'
         + '<tr><td>Nomor</td><td>:</td><td>' + esc(letter.number_full || '— (terkunci saat diajukan)') + '</td>'
         + '<td class="meta-date">Bancar, ' + esc(fmtDateShort(letter.letter_date)) + '</td></tr>'
-        + '<tr><td>Sifat</td><td>:</td><td>Penting</td><td></td></tr>'
+        + '<tr><td>Sifat</td><td>:</td><td>' + esc(D.SIFAT[body.sifat] || body.sifat || 'Penting') + '</td><td></td></tr>'
         + '<tr><td>Lampiran</td><td>:</td><td>' + lampiran + '</td><td></td></tr>'
-        + '<tr><td>' + (letter.template_slug === 'pemberitahuan-kegiatan-internal' ? 'Hal' : 'Perihal') + '</td><td>:</td><td><strong>' + esc(letter.subject || '-') + '</strong></td><td></td></tr>'
+        + '<tr><td>' + esc(body.meta_label || 'Perihal') + '</td><td>:</td><td><strong>' + esc(letter.subject || '-') + '</strong></td><td></td></tr>'
         + '</tbody></table>'
         + '<div class="letter-recipient">Yth. ' + esc(letter.recipient_name || 'Bapak/Ibu Penerima')
         + '<br>di<br><span class="indent">tempat</span></div>';
     }
 
-    const eventTable = letter.event_start
+    const ketItems = body.keterangan || keteranganList(letter);
+    const eventTable = (body.show_detail_table && letter.event_start)
       ? '<table class="event-table"><tbody>'
         + '<tr><td>hari/tanggal</td><td>:</td><td>' + esc(fmtDate(letter.event_start)) + '</td></tr>'
         + '<tr><td>waktu</td><td>:</td><td>' + esc(fmtTime(letter.event_start).replace('Pukul ', ''))
         + (letter.event_end ? ' s.d. ' + esc(fmtTime(letter.event_end).replace('Pukul ', '')) : ' s.d. selesai') + '</td></tr>'
         + '<tr><td>tempat</td><td>:</td><td>' + esc(letter.location || '-') + '</td></tr>'
-        + '<tr><td>acara</td><td>:</td><td>' + esc((letter.form_data || {}).activity || letter.subject || '-') + '</td></tr>'
-        + ((letter.form_data || {}).extra
-          ? '<tr><td>keterangan</td><td>:</td><td>' + esc((letter.form_data || {}).extra) + '</td></tr>' : '')
+        + '<tr><td>acara</td><td>:</td><td>' + esc(body.activity || (letter.form_data || {}).activity || letter.subject || '-') + '</td></tr>'
+        + (ketItems.length
+          ? '<tr><td>keterangan</td><td>:</td><td>'
+            + (ketItems.length > 1
+              ? '<ol class="ket-list">' + ketItems.map((k) => '<li>' + esc(k) + '</li>').join('') + '</ol>'
+              : esc(ketItems[0]))
+            + '</td></tr>' : '')
+        + ((body.list_rows || []).map((r) =>
+          '<tr><td>' + esc(r.label.toLowerCase()) + '</td><td>:</td><td>'
+          + (r.items.length > 1
+            ? '<ol class="ket-list">' + r.items.map((k) => '<li>' + esc(k) + '</li>').join('') + '</ol>'
+            : esc(r.items[0]))
+          + '</td></tr>').join(''))
         + '</tbody></table>'
       : '';
 
@@ -211,42 +318,56 @@
     }
 
     return '<article class="a4">' + head + meta
-      + '<p>' + esc(body.opening) + '</p>'
+      + (body.opening ? '<p>' + esc(body.opening) + '</p>' : '')
       + body.paras.map((p) => '<p>' + esc(p) + '</p>').join('')
       + eventTable
       + (body.closing ? '<p>' + esc(body.closing) + '</p>' : '')
       + signBlock + lampiranPage + '</article>';
   }
 
-  function plainText(letter, store) {
+  function plainText(letter, store, opts) {
     const unit = store.unitBySlug(letter.unit_slug) || D.UNITS[0];
     const template = store.templateBySlug(letter.template_slug) || {};
-    const body = bodyParagraphs(letter, template);
+    const body = bodyParagraphs(letter, template, store, opts && opts.forceTemplate);
     const lines = [];
     (unit.letterhead.lines || []).forEach((l) => lines.push(l));
     if (unit.letterhead.address) lines.push(unit.letterhead.address);
     if (unit.letterhead.contact) lines.push(unit.letterhead.contact);
     lines.push('');
-    if (template.titled) {
-      lines.push((template.name || letter.subject).toUpperCase());
+    if (body.titled) {
+      lines.push((body.template_name || template.name || letter.subject).toUpperCase());
       lines.push('Nomor: ' + (letter.number_full || '-'));
     } else {
       lines.push('Nomor    : ' + (letter.number_full || '-'));
-      lines.push('Sifat    : Penting');
+      lines.push('Sifat    : ' + (D.SIFAT[body.sifat] || body.sifat || 'Penting'));
       lines.push('Lampiran : ' + (letter.participants.length ? '1 (satu) berkas' : '-'));
-      lines.push((letter.template_slug === 'pemberitahuan-kegiatan-internal' ? 'Hal      : ' : 'Perihal  : ') + letter.subject);
+      lines.push(((body.meta_label || 'Perihal') + '        ').slice(0, 9) + ': ' + letter.subject);
       lines.push('');
       lines.push('Yth. ' + letter.recipient_name);
       lines.push('di tempat');
     }
-    lines.push('', body.opening, '');
+    lines.push('');
+    if (body.opening) lines.push(body.opening, '');
     body.paras.forEach((p) => { lines.push(p, ''); });
-    if (letter.event_start) {
+    if (body.show_detail_table && letter.event_start) {
       lines.push('hari/tanggal : ' + fmtDate(letter.event_start));
-      lines.push('waktu        : ' + fmtTime(letter.event_start).replace('Pukul ', '') + ' s.d. selesai');
+      lines.push('waktu        : ' + fmtTime(letter.event_start).replace('Pukul ', '')
+        + (letter.event_end ? ' s.d. ' + fmtTime(letter.event_end).replace('Pukul ', '') : ' s.d. selesai'));
       lines.push('tempat       : ' + (letter.location || '-'));
-      lines.push('acara        : ' + ((letter.form_data || {}).activity || letter.subject));
-      if ((letter.form_data || {}).extra) lines.push('keterangan   : ' + (letter.form_data || {}).extra);
+      lines.push('acara        : ' + (body.activity || (letter.form_data || {}).activity || letter.subject));
+      const ket = body.keterangan || keteranganList(letter);
+      if (ket.length === 1) lines.push('keterangan   : ' + ket[0]);
+      else if (ket.length > 1) {
+        lines.push('keterangan   :');
+        ket.forEach((k, i) => lines.push('               ' + (i + 1) + '. ' + k));
+      }
+      (body.list_rows || []).forEach((r) => {
+        if (r.items.length === 1) lines.push((r.label.toLowerCase() + '            ').slice(0, 13) + ': ' + r.items[0]);
+        else {
+          lines.push(r.label.toLowerCase() + ':');
+          r.items.forEach((k, i) => lines.push('               ' + (i + 1) + '. ' + k));
+        }
+      });
       lines.push('');
     }
     if (body.closing) lines.push(body.closing, '');
@@ -406,8 +527,8 @@
     return new Blob(chunks.concat(central, [new Uint8Array(end.buffer)]),
       { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   }
-  function docxBlob(letter, store) {
-    const text = plainText(letter, store);
+  function docxBlob(letter, store, opts) {
+    const text = plainText(letter, store, opts);
     const paras = text.split('\n').map((line) => {
       const bold = /^[A-Z][A-Z ]{8,}$/.test(line.trim());
       return '<w:p><w:pPr><w:spacing w:after="60"/></w:pPr><w:r>'
@@ -429,6 +550,8 @@
 
   window.TU_LETTER = {
     esc, cleanNip, rankOf, fmtDate, fmtDateShort, fmtTime, bodyParagraphs,
+    STANDARD_PLACEHOLDERS, unknownPlaceholders, findPlaceholders,
+    renderTemplateBody, makeSnapshot, parseSnapshot, keteranganList,
     previewHTML, plainText, normalizePhone, waTextToTU, waTextToGuru, waLink, docxBlob
   };
 })();

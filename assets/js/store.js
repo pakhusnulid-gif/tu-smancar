@@ -8,6 +8,49 @@
   const DEMO_KEY = 'tu-smancar-demo-v1';
   const SESSION_KEY = 'tu-smancar-session-v1';
 
+  /* Template dinormalisasi ke satu bentuk untuk demo dan Supabase.
+   * Baris database per unit digabung menjadi satu template ber-units[]. */
+  function normalizeTemplate(raw, meta) {
+    const m = meta || {};
+    const t = Object.assign({}, m, raw || {});
+    t.slug = t.slug || m.slug || '';
+    t.name = t.name || m.name || t.slug;
+    t.description = t.description || m.description || '';
+    t.units = Array.isArray(t.units) && t.units.length ? t.units : (m.units || []);
+    t.code = t.default_code != null ? t.default_code
+      : (t.code != null ? t.code : (m.code || ''));
+    t.sifat = t.default_sifat || t.sifat || m.sifat || 'penting';
+    t.meta_label = t.meta_label || m.meta_label || 'Perihal';
+    t.opening = t.opening != null ? t.opening : (m.opening || '');
+    t.body = t.body_template || t.body || m.body || '';
+    t.closing = t.closing != null ? t.closing : (m.closing || '');
+    t.show_detail_table = t.show_detail_table != null ? !!t.show_detail_table
+      : m.show_detail_table !== false;
+    t.participants_mode = t.participants_mode || m.participants_mode
+      || (t.requires_participants ? 'wajib' : 'pilihan');
+    t.requires_participants = t.participants_mode === 'wajib';
+    t.titled = t.titled != null ? !!t.titled : !!m.titled;
+    t.is_active = t.is_active !== false;
+    t.sort_order = Number(t.sort_order) || m.sort_order || 99;
+    const fields = Array.isArray(t.fields) ? t.fields : (m.fields || []);
+    t.fields = fields.map((f) => ({
+      key: String(f.key || '').trim(),
+      label: String(f.label || f.key || '').trim(),
+      type: ['text', 'textarea', 'date', 'select', 'list'].includes(f.type) ? f.type : 'text',
+      required: !!f.required,
+      placeholder: f.placeholder || '',
+      options: Array.isArray(f.options) ? f.options : []
+    })).filter((f) => f.key && f.label);
+    delete t.body_template;
+    delete t.default_code;
+    delete t.default_sifat;
+    return t;
+  }
+  function slugifyTemplate(name) {
+    return String(name || '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'template';
+  }
+
   const Store = {
     mode: (CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY) ? 'supabase' : 'demo',
     user: null,
@@ -22,6 +65,7 @@
     },
     unitBySlug(slug) { return this.state.units.find((u) => u.slug === slug); },
     templateBySlug(slug) { return this.state.templates.find((t) => t.slug === slug); },
+    activeTemplates() { return this.state.templates.filter((t) => t.is_active !== false); },
     letterById(id) { return this.state.letters.find((l) => l.id === id); },
     cleanNip(raw) {
       return String(raw == null ? '' : raw).trim().replace(/^nip\.?\s*/i, '').trim();
@@ -38,7 +82,8 @@
       const letters = D.seedLetters();
       return {
         units: this.clone(D.UNITS), codes: this.clone(D.CODES),
-        signatories: this.clone(D.SIGNATORIES), letters,
+        signatories: this.clone(D.SIGNATORIES),
+        templates: this.clone(D.TEMPLATES), letters,
         incoming: D.seedIncoming(),
         counters: D.seedCounters(letters), role: 'guru'
       };
@@ -50,6 +95,12 @@
           const data = JSON.parse(raw);
           // Migrasi data demo lama: surat masuk dan pangkat/golongan.
           if (!Array.isArray(data.incoming)) data.incoming = D.seedIncoming();
+          if (!Array.isArray(data.templates) || !data.templates.length) {
+            data.templates = this.clone(D.TEMPLATES);
+          } else {
+            data.templates = data.templates.map((t) =>
+              normalizeTemplate(t, D.TEMPLATES.find((m) => m.slug === t.slug)));
+          }
           (data.signatories || []).forEach((x) => {
             if (x.rank_grade === undefined) x.rank_grade = x.rank_label || '';
             if (x.is_active === undefined) x.is_active = true;
@@ -63,9 +114,9 @@
       return seed;
     },
     demoSave() {
-      const { units, codes, signatories, letters, incoming, counters } = this.state;
+      const { units, codes, signatories, templates, letters, incoming, counters } = this.state;
       localStorage.setItem(DEMO_KEY, JSON.stringify({
-        units, codes, signatories, letters, incoming, counters,
+        units, codes, signatories, templates, letters, incoming, counters,
         role: this.user ? this.user.role : 'guru'
       }));
     },
@@ -147,20 +198,35 @@
         rank_grade: s.rank_grade || s.rank_label || '',
         nip: this.cleanNip(s.nip)
       }));
-      // Gabungkan template database dengan metadata formulir lokal.
+      // Gabungkan baris template database (satu baris per unit) menjadi
+      // satu template. Redaksi/field dari database; bila masih kosong
+      // (SQL 05 belum dijalankan) pakai redaksi awal lokal sebagai
+      // cadangan agar aplikasi tetap jalan.
       const merged = {};
       dbTemplates.forEach((t) => {
         const meta = D.TEMPLATES.find((m) => m.slug === t.slug) || {};
         if (!merged[t.slug]) {
-          merged[t.slug] = Object.assign({}, meta, {
-            slug: t.slug, name: t.name, description: t.description || meta.description || '',
-            units: [], db_ids: {}
-          });
+          merged[t.slug] = normalizeTemplate(Object.assign({}, t, {
+            units: [], db_ids: {},
+            fields: t.body_template ? (t.fields || []) : meta.fields,
+            body: t.body_template || meta.body || '',
+            opening: t.opening != null ? t.opening : meta.opening,
+            closing: t.closing != null ? t.closing : meta.closing
+          }), meta);
+          merged[t.slug].db_ids = {};
+          merged[t.slug].units = [];
+          merged[t.slug]._anyActive = false;
         }
-        merged[t.slug].units.push(unitSlug[t.unit_id]);
-        merged[t.slug].db_ids[unitSlug[t.unit_id]] = t.id;
+        const slugUnit = unitSlug[t.unit_id];
+        if (slugUnit && !merged[t.slug].units.includes(slugUnit)) {
+          merged[t.slug].units.push(slugUnit);
+        }
+        merged[t.slug].db_ids[slugUnit] = t.id;
+        if (t.is_active !== false) merged[t.slug]._anyActive = true;
       });
-      this.state.templates = Object.values(merged);
+      this.state.templates = Object.values(merged)
+        .map((t) => { t.is_active = t._anyActive; delete t._anyActive; return t; })
+        .sort((a, b) => (a.sort_order || 99) - (b.sort_order || 99));
       const codeById = {};
       codes.forEach((c) => { codeById[c.id] = c.code; });
       const templateSlugById = {};
@@ -176,6 +242,7 @@
         subject: l.subject || '', letter_date: l.letter_date,
         event_start: l.event_start, event_end: l.event_end, location: l.location || '',
         form_data: l.form_data || {}, status: l.status,
+        template_id: l.template_id || null, body_snapshot: l.body_snapshot || null,
         series_key: l.series_key, sequence_number: l.sequence_number,
         number_full: l.number_full, submitted_at: l.submitted_at,
         cancel_reason: l.cancel_reason,
@@ -295,14 +362,15 @@
         const seed = this.demoLoad();
         this.state.units = seed.units; this.state.codes = seed.codes;
         this.state.signatories = seed.signatories; this.state.letters = seed.letters;
+        this.state.templates = (seed.templates || this.clone(D.TEMPLATES))
+          .map((t) => normalizeTemplate(t, D.TEMPLATES.find((m) => m.slug === t.slug)));
         this.state.incoming = seed.incoming || [];
         this.state.counters = seed.counters || {};
-        this.state.templates = this.clone(D.TEMPLATES);
         this.user = this.clone(D.DEMO_USERS[seed.role || 'guru']);
         await this.resolveAssets();
         return;
       }
-      this.state.templates = this.clone(D.TEMPLATES);
+      this.state.templates = this.clone(D.TEMPLATES).map((t) => normalizeTemplate(t));
       try {
         const raw = localStorage.getItem(SESSION_KEY);
         if (raw) {
@@ -359,7 +427,8 @@
         subject: letter.subject,
         letter_date: letter.letter_date,
         event_start: letter.event_start, event_end: letter.event_end,
-        location: letter.location, form_data: letter.form_data
+        location: letter.location, form_data: letter.form_data,
+        body_snapshot: letter.body_snapshot || null
       };
       let saved;
       if (letter._isNew) {
@@ -395,6 +464,12 @@
     },
 
     async submitLetter(letter) {
+      // Bekukan redaksi hasil jadi sebelum diajukan. Pengajuan ulang
+      // sesudah revisi memperbarui snapshot dengan isian terbaru.
+      const tpl = this.templateBySlug(letter.template_slug);
+      if (tpl && window.TU_LETTER) {
+        letter.body_snapshot = window.TU_LETTER.makeSnapshot(letter, tpl, this);
+      }
       if (this.mode === 'supabase') {
         await this.saveLetter(letter);
         await this.sbFetch('/rest/v1/rpc/tu_submit_letter', {
@@ -512,6 +587,172 @@
       await this.sbLoadAll();
     },
 
+
+    /* ---------- CRUD template surat (Admin TU) ---------- */
+    validateTemplateData(data) {
+      const name = String(data.name || '').trim();
+      if (!name) throw new Error('Nama template wajib diisi.');
+      const units = (data.units || []).filter((u) => this.unitBySlug(u));
+      if (!units.length) throw new Error('Pilih minimal satu unit penerbit yang boleh memakai template ini.');
+      if (!String(data.body || '').trim()) throw new Error('Paragraf isi template wajib diisi.');
+      const fields = (data.fields || []).map((f) => ({
+        key: String(f.key || '').trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_'),
+        label: String(f.label || '').trim(),
+        type: ['text', 'textarea', 'date', 'select', 'list'].includes(f.type) ? f.type : 'text',
+        required: !!f.required,
+        placeholder: String(f.placeholder || '').trim(),
+        options: Array.isArray(f.options)
+          ? f.options.map((o) => String(o).trim()).filter(Boolean)
+          : String(f.options || '').split('\n').map((o) => o.trim()).filter(Boolean)
+      }));
+      const seen = new Set();
+      fields.forEach((f) => {
+        if (!f.key || !f.label) throw new Error('Setiap field khusus wajib mempunyai nama penanda dan label.');
+        if (seen.has(f.key)) throw new Error('Nama penanda field "' + f.key + '" dipakai dua kali. Buat nama yang berbeda.');
+        seen.add(f.key);
+        if (f.type === 'select' && !f.options.length) {
+          throw new Error('Field pilihan "' + f.label + '" wajib mempunyai minimal satu pilihan.');
+        }
+      });
+      const clean = normalizeTemplate({
+        slug: data.slug || slugifyTemplate(name),
+        name,
+        description: String(data.description || '').trim(),
+        units,
+        code: String(data.code || '').trim(),
+        sifat: data.sifat || 'penting',
+        meta_label: data.meta_label === 'Hal' ? 'Hal' : 'Perihal',
+        opening: String(data.opening || '').trim(),
+        body: String(data.body || '').trim(),
+        closing: String(data.closing || '').trim(),
+        show_detail_table: data.show_detail_table !== false,
+        participants_mode: ['wajib', 'pilihan', 'tidak'].includes(data.participants_mode)
+          ? data.participants_mode : 'pilihan',
+        titled: !!data.titled,
+        is_active: data.is_active !== false,
+        sort_order: Number(data.sort_order) || 99,
+        fields
+      });
+      if (window.TU_LETTER) {
+        const unknown = window.TU_LETTER.unknownPlaceholders(clean);
+        if (unknown.length) {
+          throw new Error('Penanda tidak dikenal: '
+            + unknown.map((k) => '{' + k + '}').join(', ')
+            + '. Gunakan tombol penanda yang tersedia atau tambahkan field khusus dengan nama itu.');
+        }
+      }
+      return clean;
+    },
+
+    async saveTemplate(data) {
+      const clean = this.validateTemplateData(data);
+      const existing = data.slug ? this.templateBySlug(data.slug) : null;
+      if (!data.slug) {
+        let slug = clean.slug;
+        let n = 2;
+        while (this.templateBySlug(slug)) { slug = clean.slug + '-' + n; n++; }
+        clean.slug = slug;
+      }
+      if (this.mode === 'demo') {
+        clean.db_ids = existing ? (existing.db_ids || {}) : {};
+        const i = this.state.templates.findIndex((t) => t.slug === clean.slug);
+        if (i >= 0) this.state.templates[i] = clean;
+        else this.state.templates.push(clean);
+        this.state.templates.sort((a, b) => (a.sort_order || 99) - (b.sort_order || 99));
+        this.demoSave();
+        return clean;
+      }
+      // Supabase: satu baris per unit penerbit.
+      const dbIds = Object.assign({}, existing ? existing.db_ids : {});
+      const removedUnits = Object.keys(dbIds).filter((u) => !clean.units.includes(u));
+      for (const unitSlug of removedUnits) {
+        const used = this.state.letters.some((l) => l.template_slug === clean.slug
+          && l.unit_slug === unitSlug);
+        if (used) {
+          throw new Error('Unit ' + unitSlug + ' tidak dapat dilepas dari template ini '
+            + 'karena sudah ada surat unit tersebut yang memakainya. Nonaktifkan template bila tidak dipakai lagi.');
+        }
+        await this.sbFetch('/rest/v1/tu_templates?id=eq.' + dbIds[unitSlug], { method: 'DELETE' });
+        delete dbIds[unitSlug];
+      }
+      for (const unitSlug of clean.units) {
+        const unit = this.unitBySlug(unitSlug);
+        const payload = {
+          unit_id: unit.id, slug: clean.slug, name: clean.name,
+          description: clean.description || null,
+          fields: clean.fields, body_template: clean.body,
+          opening: clean.opening, closing: clean.closing,
+          default_code: clean.code, default_sifat: clean.sifat,
+          meta_label: clean.meta_label, show_detail_table: clean.show_detail_table,
+          participants_mode: clean.participants_mode, titled: clean.titled,
+          requires_participants: clean.participants_mode === 'wajib',
+          sort_order: clean.sort_order, is_active: clean.is_active
+        };
+        try {
+          if (dbIds[unitSlug]) {
+            await this.sbFetch('/rest/v1/tu_templates?id=eq.' + dbIds[unitSlug],
+              { method: 'PATCH', body: payload });
+          } else {
+            const rows = await this.sbFetch('/rest/v1/tu_templates', {
+              method: 'POST', headers: { Prefer: 'return=representation' }, body: payload
+            });
+            dbIds[unitSlug] = rows[0].id;
+          }
+        } catch (e) {
+          if (/opening|closing|default_code|default_sifat|meta_label|show_detail_table|participants_mode|titled/i.test(e.message)) {
+            throw new Error('Kolom template CRUD belum ada di database. '
+              + 'Jalankan supabase/05-template-crud.sql di SQL Editor Supabase, lalu coba lagi. (' + e.message + ')');
+          }
+          throw e;
+        }
+      }
+      clean.db_ids = dbIds;
+      const i = this.state.templates.findIndex((t) => t.slug === clean.slug);
+      if (i >= 0) this.state.templates[i] = clean;
+      else this.state.templates.push(clean);
+      this.state.templates.sort((a, b) => (a.sort_order || 99) - (b.sort_order || 99));
+      return clean;
+    },
+
+    async deleteTemplate(slug) {
+      const row = this.templateBySlug(slug);
+      if (!row) throw new Error('Template tidak ditemukan.');
+      const used = this.state.letters.some((l) => l.template_slug === slug);
+      if (used) {
+        throw new Error('Template "' + row.name + '" sudah dipakai surat yang tercatat, '
+          + 'jadi tidak dapat dihapus. Nonaktifkan saja agar tidak dipilih lagi; '
+          + 'surat lama tetap terbaca dari snapshot redaksinya.');
+      }
+      if (this.mode === 'demo') {
+        this.state.templates = this.state.templates.filter((t) => t.slug !== slug);
+        this.demoSave();
+        return row;
+      }
+      for (const id of Object.values(row.db_ids || {})) {
+        await this.sbFetch('/rest/v1/tu_templates?id=eq.' + id, { method: 'DELETE' });
+      }
+      this.state.templates = this.state.templates.filter((t) => t.slug !== slug);
+      return row;
+    },
+
+    async deleteDraft(letter) {
+      if (!letter || letter.status !== 'draft') {
+        throw new Error('Hanya draft yang dapat dihapus. Surat yang sudah diajukan tidak dapat dihapus.');
+      }
+      if (letter.created_by !== this.user.id) {
+        throw new Error('Draft ini milik pengguna lain.');
+      }
+      if (this.mode === 'demo' || letter._isNew) {
+        this.state.letters = this.state.letters.filter((l) => l.id !== letter.id);
+        if (this.mode === 'demo') this.demoSave();
+        return letter;
+      }
+      await this.sbFetch('/rest/v1/tu_letter_participants?letter_id=eq.' + letter.id,
+        { method: 'DELETE' });
+      await this.sbFetch('/rest/v1/tu_letters?id=eq.' + letter.id, { method: 'DELETE' });
+      this.state.letters = this.state.letters.filter((l) => l.id !== letter.id);
+      return letter;
+    },
 
     /* ---------- CRUD master data (Admin TU) ---------- */
     async saveSignatory(data) {

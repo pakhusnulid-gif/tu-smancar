@@ -475,3 +475,47 @@ input[type="range"]{width:100%;min-height:44px;accent-color:var(--gold-dark)}
 @media print{
   #loading-root,#page-progress{display:none !important}
 }
+
+/* ---------- template CRUD & field daftar bernomor ---------- */
+.hidden{display:none !important}
+.req{color:var(--red);font-weight:800}
+div.field{display:block;margin-bottom:14px}
+div.field>span{display:block;font-weight:700;font-size:13.5px;color:var(--blue-900);margin-bottom:5px}
+div.field .hint{font-weight:400;color:var(--muted);font-size:12.5px}
+.check-field{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13.5px;
+  color:var(--blue-900);min-height:44px;cursor:pointer}
+.check-field input{width:19px;height:19px;accent-color:var(--blue-700);flex:0 0 auto}
+.list-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.list-row .list-num{font-weight:800;color:var(--blue-900);min-width:26px;text-align:right}
+.list-row .input{flex:1;min-width:0}
+.ket-list{margin:0;padding-left:20px}
+.ket-list li{margin:1px 0}
+.card-inactive{opacity:.62}
+.template-editor-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:16px;align-items:start}
+.template-preview-col{position:sticky;top:76px;min-width:0}
+.template-preview-col .preview-wrap{max-height:calc(100vh - 150px);overflow:auto}
+.chip-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip-btn{border:1px solid var(--line);background:#fff;border-radius:999px;
+  padding:6px 11px;font-size:12.5px;font-weight:700;color:var(--blue-700);
+  min-height:34px;font-family:ui-monospace,Consolas,monospace}
+.chip-btn:hover{border-color:var(--gold);background:#fff8e1}
+.chip-btn.chip-custom{background:var(--blue-100);border-color:#bcd8ec}
+.tpl-field-row{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;
+  border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;
+  background:var(--cream-2)}
+.tpl-field-row .btn{justify-self:start}
+@media (max-width:1020px){
+  .template-editor-grid{grid-template-columns:1fr}
+  .template-preview-col{position:static}
+  .template-preview-col .preview-wrap{max-height:none}
+}
+@media (max-width:760px){
+  .tpl-field-row{grid-template-columns:1fr}
+  .list-row .btn{flex:0 0 auto}
+}
+.template-preview-col .a4{padding:10mm 11mm;font-size:9.5pt}
+.template-preview-col .kop-logo{width:52px}
+.template-preview-col .kop-line{font-size:10.5pt}
+.template-preview-col .kop-strong{font-size:12.5pt}
+.template-preview-col .kop-small{font-size:8pt}
