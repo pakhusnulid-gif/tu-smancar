@@ -1,0 +1,501 @@
+# PRD Ringkas TU SMANCAR
+
+**Aplikasi Surat-Menyurat SMA Negeri 1 Bancar**
+Versi: 0.1 — 23 Desember 2026
+Status: Draf keputusan untuk dibahas bersama client
+Repo: `pakhusnulid-gif/tu-smancar`
+
+---
+
+## 1. Ringkasan Produk
+
+TU SMANCAR adalah aplikasi pengajuan dan administrasi surat sekolah dengan dua role utama: **Guru/Panitia** dan **Staff TU**.
+
+Guru yang menjadi panitia kegiatan dapat membuat surat sendiri melalui template resmi, mengajukan surat, dan langsung memperoleh nomor surat yang terkunci oleh sistem. Staff TU memeriksa pengajuan, meminta revisi bila perlu, menyetujui, mencetak, mencatat pengiriman, dan mengarsipkan surat final.
+
+Produk ini bukan sekadar buku agenda digital. Nilai utamanya adalah:
+
+1. Guru tidak perlu bertanya nomor surat berikutnya.
+2. Nomor tidak dobel, tidak direbut pengguna lain, dan tidak hilang tanpa jejak.
+3. Kop, pola nomor, template, dan penandatangan mengikuti unit penerbit.
+4. Staff TU tetap menjadi pengendali mutu sebelum surat diterbitkan.
+5. Setiap surat mempunyai status, riwayat revisi, dan arsip final yang mudah dicari.
+
+## 2. Masalah yang Diselesaikan
+
+Kondisi saat ini berdasarkan contoh surat client:
+
+- Guru/panitia membuat surat sendiri di luar sistem TU.
+- Guru bingung menentukan nomor surat berikutnya.
+- Format kop tidak selalu seragam; ada kop lama dan kop baru.
+- Pola nomor berbeda antara surat Sekolah, DWP, dan OSIS.
+- Penandatangan berbeda menurut unit: Kepala Sekolah, Ketua DWP, atau Pembina dan Ketua OSIS.
+- Beberapa surat membutuhkan lampiran daftar nama peserta.
+- Arsip tersebar sebagai file DOCX/PDF terpisah sehingga sulit dilacak status dan versi finalnya.
+
+## 3. Keputusan Produk Awal
+
+Keputusan berikut dipakai sebagai bawaan MVP dan masih dapat diubah setelah dibahas dengan client.
+
+| Hal | Keputusan bawaan |
+|---|---|
+| Role utama | Guru/Panitia dan Staff TU |
+| Role pengelola | Admin TU sebagai tingkat akses tertinggi dari Staff TU |
+| Unit penerbit MVP | Sekolah, DWP, dan OSIS |
+| Pemberian nomor | Nomor dikunci saat guru menekan **Ajukan**, bukan saat draft dibuat |
+| Revisi | Nomor tetap sama selama surat direvisi |
+| Pembatalan | Nomor ditandai **Batal**, tidak dipakai ulang, wajib ada alasan |
+| Penandatangan MVP | Kepala Sekolah, Ketua DWP, Pembina OSIS, dan Ketua OSIS dicatat sebagai data penandatangan; belum wajib login |
+| Tanda tangan MVP | Tanda tangan basah, kemudian scan surat final diunggah sebagai arsip resmi |
+| Hasil surat | Pratinjau A4, unduh PDF, dan unduh DOCX untuk kebutuhan sunting terbatas |
+| Teknologi yang direkomendasikan | Supabase untuk database, login, dan penyimpanan file; Cloudflare Pages untuk frontend |
+| Bentuk aplikasi | PWA yang dapat dipasang di layar utama HP, memakai logo resmi SMA Negeri 1 Bancar sebagai ikon |
+| Responsif | Wajib responsif dan nyaman dipakai di HP; tabel berubah menjadi kartu, navigasi mudah dijangkau jempol, dan pratinjau A4 menyesuaikan lebar layar |
+
+Alasan teknologi: banyak guru dapat mengajukan surat pada waktu yang sama. Penguncian nomor harus aman di tingkat database agar dua pengajuan tidak menerima nomor yang sama.
+
+## 4. Pengguna dan Hak Akses
+
+### 4.1 Guru/Panitia
+
+Guru adalah pembuat dan pengaju surat untuk kegiatan yang menjadi tanggung jawabnya.
+
+Hak akses:
+
+- Membuat draft dari template yang diizinkan untuk unitnya.
+- Menyimpan draft dan melanjutkannya nanti.
+- Mengajukan surat dan menerima nomor terkunci.
+- Melihat status surat miliknya.
+- Merevisi surat yang dikembalikan Staff TU.
+- Menduplikat surat lama menjadi draft baru.
+- Mengunduh PDF/DOCX surat miliknya setelah disetujui.
+- Melihat arsip surat yang pernah ia ajukan.
+
+Batasan:
+
+- Tidak dapat mengubah nomor surat.
+- Tidak dapat menyetujui suratnya sendiri.
+- Tidak dapat melihat draft guru lain.
+- Tidak dapat mengubah kop, pola nomor, dan template resmi.
+
+### 4.2 Staff TU
+
+Staff TU adalah pemeriksa dan pengelola administrasi surat.
+
+Hak akses:
+
+- Melihat inbox seluruh pengajuan.
+- Memeriksa isi, penerima, tanggal kegiatan, lampiran, dan penandatangan.
+- Mengembalikan surat untuk revisi dengan catatan.
+- Menyetujui surat untuk dicetak dan ditandatangani.
+- Mencatat surat sudah ditandatangani, terkirim, dan diarsipkan.
+- Mengunggah scan surat final bertanda tangan dan berstempel.
+- Mengelola buku agenda surat keluar dan surat masuk.
+- Mencari arsip berdasarkan nomor, perihal, penerima, pengaju, unit, dan tanggal.
+- Membatalkan nomor dengan alasan yang tercatat.
+
+### 4.3 Admin TU
+
+Admin TU adalah Staff TU dengan hak pengaturan.
+
+Hak akses tambahan:
+
+- Mengelola akun Guru dan Staff TU.
+- Mengelola unit penerbit, kop, logo, dan penandatangan.
+- Mengelola kode klasifikasi dan pola penomoran.
+- Mengelola template surat dan field formulirnya.
+- Mengelola data penerima, guru, dan siswa.
+- Melihat audit log perubahan penting.
+- Mengatur nomor awal tahun berjalan saat pertama kali aplikasi dipakai.
+
+## 5. Unit Penerbit
+
+Setiap unit penerbit mempunyai identitas administrasi sendiri.
+
+| Unit | Kop | Pola nomor contoh | Penandatangan |
+|---|---|---|---|
+| Sekolah | Pemerintah Provinsi Jawa Timur, Dinas Pendidikan, SMA Negeri 1 Bancar | Kode klasifikasi / nomor urut / kode sekolah / tahun | Kepala Sekolah |
+| DWP | Dharma Wanita Persatuan Dinas Pendidikan Provinsi Jawa Timur, Cabang Dinas Pendidikan Wilayah Bojonegoro–Tuban, SMA Negeri 1 Bancar | Nomor urut / DWP SMA Negeri 1 Bancar / tahun | Ketua DWP |
+| OSIS | Organisasi Siswa Intra Sekolah SMA Negeri 1 Bancar | Nomor urut / kode kegiatan / OSIS SMA Negeri 1 Bancar / bulan Romawi / tahun | Pembina OSIS dan Ketua OSIS |
+
+Catatan penting: pola di atas adalah pola yang terlihat dari contoh surat. Admin TU harus dapat menyesuaikan pola tanpa mengubah kode aplikasi, misalnya mengganti kode sekolah, menambah bulan Romawi, atau mengubah urutan segmen nomor.
+
+## 6. Alur Utama Surat Keluar
+
+```text
+Guru memilih template
+        ↓
+Mengisi formulir terstruktur
+        ↓
+Pratinjau A4
+        ↓
+Simpan Draft ───────────────→ lanjutkan nanti
+        ↓
+Ajukan
+        ↓
+Sistem mengunci nomor surat
+        ↓
+Inbox Staff TU
+        ↓
+Perlu Revisi ───────────────→ Guru merevisi, nomor tetap sama
+        ↓
+Disetujui TU
+        ↓
+Cetak dan tanda tangan
+        ↓
+Scan final diunggah
+        ↓
+Terbit / Terkirim / Diarsipkan
+```
+
+### Status surat
+
+| Status | Arti | Pemilik tindakan berikutnya |
+|---|---|---|
+| Draft | Belum diajukan, belum mempunyai nomor resmi | Guru |
+| Diajukan | Nomor sudah terkunci, menunggu pemeriksaan TU | Staff TU |
+| Perlu Revisi | TU mengembalikan surat dengan catatan | Guru |
+| Disetujui TU | Isi dianggap benar dan siap dicetak | Staff TU/Guru |
+| Menunggu Tanda Tangan | Surat sudah dicetak dan menunggu penandatangan | Staff TU |
+| Terbit | Surat final sudah ditandatangani | Staff TU |
+| Terkirim | Surat sudah disampaikan kepada penerima | Staff TU |
+| Diarsipkan | Scan final dan data surat sudah lengkap | Selesai |
+| Batal | Pengajuan dibatalkan, nomor tidak dipakai ulang | Selesai |
+
+## 7. Aturan Penomoran
+
+1. Draft tidak mengambil nomor.
+2. Saat guru menekan **Ajukan**, sistem mengambil nomor berikutnya dan menguncinya untuk surat tersebut.
+3. Nomor dihitung berdasarkan unit penerbit, kode klasifikasi/kegiatan, dan tahun sesuai pola unit.
+4. Dua guru yang mengajukan pada saat bersamaan harus menerima nomor berbeda.
+5. Revisi tidak mengganti nomor.
+6. Surat batal tetap tampil di buku agenda dengan status Batal dan alasan pembatalan.
+7. Nomor batal tidak boleh diberikan kepada surat lain.
+8. Staff TU tidak dapat mengetik nomor resmi secara bebas. Pengecualian hanya untuk migrasi surat lama dan harus tercatat di audit log.
+9. Saat pergantian tahun, urutan nomor mengikuti aturan pola unit, umumnya mulai kembali dari awal.
+10. Admin TU menetapkan nomor terakhir yang sudah terpakai sebelum aplikasi mulai digunakan agar tidak bentrok dengan buku agenda manual.
+
+## 8. Template MVP
+
+Template awal diambil dari contoh surat yang benar-benar dipakai client.
+
+| No | Template | Unit | Kebutuhan khusus |
+|---:|---|---|---|
+| 1 | Permohonan Peminjaman Alat/Tempat | Sekolah | Penerima, kegiatan, hari, tanggal, waktu, tempat, daftar alat/keperluan |
+| 2 | Permohonan Dispensasi | Sekolah | Nama yang dimohonkan izin, jabatan, kegiatan, waktu |
+| 3 | Undangan Kegiatan | Sekolah/DWP | Penerima, dasar undangan, kegiatan, waktu, tempat |
+| 4 | Surat Tugas | Sekolah/DWP | Daftar petugas, kegiatan, waktu, tempat |
+| 5 | Surat Keterangan Guru Aktif | Sekolah | Data guru, mata pelajaran, tanggal mulai aktif |
+| 6 | Surat Keterangan Kelakuan Baik | Sekolah | Data siswa, keperluan surat |
+| 7 | Surat Rekomendasi Lomba/Kegiatan | Sekolah | Daftar siswa, kelas, kegiatan/lomba |
+| 8 | Surat Pernyataan Anggota DWP | DWP | Lampiran daftar anggota/peserta dan jabatan organisasi |
+| 9 | Ucapan Terima Kasih | Sekolah | Penerima, kegiatan yang telah berlangsung |
+| 10 | Permohonan Pemateri/Narasumber | OSIS/Sekolah | Pemateri, kegiatan, waktu, tempat, lampiran jadwal |
+| 11 | Surat Umum Terstruktur | Semua unit | Perihal, penerima, isi pembuka, isi utama, penutup |
+
+### Prinsip formulir template
+
+- Guru mengisi field terstruktur, bukan mengetik seluruh surat dari halaman kosong.
+- Nama hari dihitung otomatis dari tanggal.
+- Penerima dipilih dari master penerima atau ditambah sebagai penerima baru.
+- Daftar peserta dapat ditambah per baris dan diimpor dari Excel pada fase berikutnya.
+- Lampiran yang disebut dalam isi surat wajib mempunyai isi.
+- Pratinjau A4 berubah langsung mengikuti isian.
+- Teks baku template hanya dapat diubah Admin TU.
+
+## 9. Peta Menu
+
+Navigasi utama memakai sidebar. Menu yang tampil menyesuaikan role pengguna.
+
+### 9.1 Menu Guru/Panitia
+
+```text
+TU SMANCAR
+├── Dashboard Saya
+│   ├── Draft belum diajukan
+│   ├── Menunggu pemeriksaan TU
+│   ├── Perlu revisi
+│   └── Surat terbit bulan ini
+├── Buat Surat
+│   ├── Pilih Unit Penerbit
+│   ├── Pilih Template
+│   ├── Isi Formulir
+│   ├── Lampiran
+│   └── Pratinjau dan Ajukan
+├── Surat Saya
+│   ├── Semua
+│   ├── Draft
+│   ├── Diajukan
+│   ├── Perlu Revisi
+│   ├── Disetujui
+│   └── Terbit/Diarsipkan
+├── Template
+│   ├── Template Favorit
+│   ├── Template Sekolah
+│   ├── Template DWP
+│   └── Template OSIS
+├── Arsip Saya
+└── Profil Saya
+```
+
+### 9.2 Menu Staff TU
+
+```text
+TU SMANCAR
+├── Dashboard TU
+│   ├── Pengajuan masuk hari ini
+│   ├── Menunggu pemeriksaan
+│   ├── Perlu revisi
+│   ├── Menunggu tanda tangan
+│   └── Surat terbit bulan ini
+├── Inbox Pengajuan
+│   ├── Baru Diajukan
+│   ├── Perlu Revisi
+│   ├── Disetujui
+│   └── Menunggu Tanda Tangan
+├── Surat Keluar
+│   ├── Buku Agenda
+│   ├── Nomor Batal
+│   └── Ekspor Agenda
+├── Surat Masuk
+│   ├── Catat Surat Masuk
+│   ├── Disposisi
+│   └── Tindak Lanjut
+├── Arsip Surat
+│   ├── Cari Arsip
+│   ├── Arsip per Unit
+│   └── Arsip per Tahun
+├── Laporan
+│   ├── Rekap per Bulan
+│   ├── Rekap per Unit
+│   └── Rekap per Jenis Surat
+└── Profil Saya
+```
+
+### 9.3 Menu Admin TU
+
+```text
+Pengaturan Admin
+├── Pengguna dan Role
+├── Unit Penerbit dan Kop
+├── Penomoran
+│   ├── Pola Nomor
+│   ├── Kode Klasifikasi
+│   ├── Kode Kegiatan
+│   └── Nomor Awal Migrasi
+├── Template Surat
+├── Penandatangan
+├── Data Penerima
+├── Data Guru
+├── Data Siswa
+└── Audit Log
+```
+
+## 10. Halaman Kunci
+
+### 10.1 Dashboard Guru
+
+Menampilkan tindakan yang harus dilakukan guru, bukan sekadar statistik. Kartu terpenting adalah surat **Perlu Revisi**, draft yang belum diajukan, dan pengajuan yang sedang menunggu TU.
+
+### 10.2 Wizard Buat Surat
+
+Empat langkah:
+
+1. **Jenis Surat** — pilih unit, template, dan kode klasifikasi/kegiatan.
+2. **Isi Surat** — formulir sesuai template.
+3. **Lampiran** — daftar peserta, jadwal, atau berkas pendukung.
+4. **Pratinjau** — tampilan A4 persis hasil cetak, lalu Simpan Draft atau Ajukan.
+
+### 10.3 Detail Surat
+
+Satu halaman untuk melihat seluruh riwayat surat:
+
+- Nomor dan status
+- Pengaju dan unit penerbit
+- Penerima dan perihal
+- Tanggal surat dan tanggal kegiatan
+- Pratinjau surat
+- Catatan revisi TU
+- Riwayat perubahan status
+- PDF, DOCX, dan scan final
+- Tombol tindakan sesuai role dan status
+
+### 10.4 Inbox Staff TU
+
+Daftar pengajuan diurutkan berdasarkan kedekatan tanggal kegiatan dan waktu pengajuan. Staff TU dapat membuka pratinjau, memberi catatan revisi, menyetujui, atau membatalkan dengan alasan.
+
+### 10.5 Buku Agenda
+
+Menampilkan seluruh nomor yang pernah dikunci, termasuk nomor batal. Buku agenda dapat difilter per unit, kode, bulan, dan tahun, lalu diekspor ke Excel.
+
+### 10.6 Arsip
+
+Pencarian berdasarkan nomor, perihal, penerima, nama pengaju, unit, jenis surat, dan rentang tanggal. Arsip final mengutamakan scan bertanda tangan; PDF hasil sistem tetap disimpan sebagai versi digitalnya.
+
+## 11. Pemeriksaan Otomatis Sebelum Pengajuan
+
+Sistem memberi peringatan atau menolak pengajuan bila:
+
+- Field wajib belum diisi.
+- Tanggal kegiatan lebih awal dari tanggal surat tanpa alasan yang jelas.
+- Hari tidak sesuai tanggal; karena hari dihitung otomatis, kesalahan ini seharusnya tidak terjadi.
+- Lampiran disebut tetapi daftar lampirannya kosong.
+- Penerima belum dipilih.
+- Penandatangan unit belum ditentukan.
+- Ada surat sangat mirip dengan penerima, perihal, dan tanggal kegiatan yang sama.
+- Format NIP/NISN tidak sesuai pola yang ditetapkan Admin TU.
+- Guru memilih template dari unit yang tidak menjadi hak aksesnya.
+
+Peringatan kemiripan tidak langsung memblokir, tetapi guru harus mengonfirmasi bahwa surat tersebut memang pengajuan baru.
+
+## 12. Surat Masuk dan Disposisi
+
+Fitur ini disiapkan sebagai bagian produk, tetapi dapat dikerjakan setelah alur surat keluar stabil.
+
+Staff TU mencatat:
+
+- Tanggal diterima
+- Nomor dan tanggal surat masuk
+- Pengirim
+- Perihal
+- Sifat surat
+- Berkas scan
+- Tujuan disposisi
+- Batas tindak lanjut
+- Status tindak lanjut
+
+Guru yang menerima disposisi melihat surat tersebut di dashboardnya dan dapat menandai tindak lanjut selesai dengan catatan.
+
+## 13. Data Inti
+
+Entitas utama aplikasi:
+
+- Pengguna dan role
+- Unit penerbit
+- Kop dan penandatangan
+- Kode klasifikasi/kegiatan
+- Pola penomoran
+- Template dan field template
+- Surat keluar
+- Lampiran daftar nama
+- Penerima
+- Data guru
+- Data siswa
+- Catatan revisi
+- Riwayat status
+- Berkas PDF, DOCX, dan scan final
+- Surat masuk dan disposisi
+- Audit log
+
+## 14. Ruang Lingkup MVP
+
+### Masuk MVP
+
+- Login Guru, Staff TU, dan Admin TU
+- Unit Sekolah, DWP, dan OSIS
+- Kop dan pola nomor per unit
+- Penguncian nomor saat pengajuan
+- Wizard buat surat dengan pratinjau A4
+- 10–11 template awal
+- Workflow Draft → Diajukan → Perlu Revisi → Disetujui → Terbit → Diarsipkan
+- Inbox pemeriksaan Staff TU
+- Buku agenda dan nomor batal
+- Unduh PDF dan DOCX
+- Unggah scan final
+- Pencarian arsip dasar
+- Ekspor buku agenda ke Excel
+- PWA: manifest, ikon dari logo sekolah, tombol Pasang Aplikasi, dan app shell yang dapat dibuka kembali saat offline setelah kunjungan pertama
+- Tombol konfirmasi WhatsApp dengan teks terisi otomatis (prefilled): setelah guru mengajukan, muncul tombol **Kirim Konfirmasi ke WA TU** menuju nomor WA TU yang diatur Admin; setelah Staff TU memutuskan, muncul tombol **Kabari Guru via WA** menuju nomor WA guru pengaju. Pesan berisi nomor surat, perihal, status/catatan, dan tautan detail surat. Cara ini tidak memakai WhatsApp Business Platform maupun gateway berbayar; pengguna tinggal menekan tombol kirim di WhatsApp. Isi pesan memakai bahasa formal dengan format baku berikut; sebutan untuk panitia dan sejenisnya adalah **Peran**, bukan Jabatan, karena bukan jabatan struktural:
+
+```text
+Assalamu'alaikum warahmatullahi wabarakatuh.
+
+Yth. Bapak/Ibu Staff Tata Usaha
+SMA Negeri 1 Bancar
+di tempat
+
+Dengan hormat,
+Saya yang bertanda tangan di bawah ini:
+
+Nama   : {nama_pengaju}
+Peran  : {peran_pengaju, misalnya Panitia P5}
+Unit   : {unit_penerbit}
+
+Mengajukan permohonan pemeriksaan surat melalui aplikasi TU SMANCAR dengan keterangan sebagai berikut:
+
+Nomor Surat    : {nomor_surat}
+Perihal        : {perihal}
+Tanggal Kegiatan : {tanggal_kegiatan}
+
+Mohon berkenan Bapak/Ibu memeriksa pengajuan tersebut melalui tautan berikut:
+{tautan_detail_surat}
+
+Demikian permohonan ini saya sampaikan. Atas perhatian Bapak/Ibu, saya mengucapkan terima kasih.
+
+Wassalamu'alaikum warahmatullahi wabarakatuh.
+```
+
+Pesan dari Staff TU ke guru memakai format formal yang sama, dengan isi status surat dan catatan TU bila ada.
+- Tampilan responsif HP untuk seluruh halaman Guru dan Staff TU
+
+### Fase berikutnya
+
+- Surat masuk dan disposisi lengkap
+- Notifikasi WhatsApp otomatis perubahan status bila sekolah kelak mempunyai jalur pengiriman yang layak. Untuk MVP cukup tombol WA dengan teks terisi otomatis; konfirmasi resmi tetap dilakukan di aplikasi agar tercatat, bukan lewat balasan WA.
+- QR verifikasi keaslian surat
+- Login approval Kepala Sekolah/Ketua DWP/Pembina OSIS
+- Tanda tangan digital
+- Impor peserta dari Excel
+- Impor data guru dan siswa massal
+- Laporan statistik lanjutan
+- Pengingat batas tindak lanjut disposisi
+
+### Di luar ruang lingkup awal
+
+- Aplikasi persuratan multi-sekolah
+- Integrasi langsung dengan sistem Dinas Pendidikan
+- Penyuntingan bebas seperti Microsoft Word
+- Pengiriman surat otomatis ke instansi penerima
+
+## 15. Kriteria Penerimaan MVP
+
+MVP dianggap siap diuji client bila skenario berikut lulus:
+
+1. Dua guru mengajukan surat pada saat bersamaan dan menerima nomor berbeda.
+2. Guru membuat surat peminjaman alat dari template dan melihat pratinjau A4 yang sesuai kop Sekolah.
+3. Guru mengajukan surat, nomor terkunci, dan surat muncul di inbox Staff TU.
+4. Staff TU meminta revisi; guru memperbaiki surat tanpa nomor berubah.
+5. Staff TU menyetujui surat; PDF dan DOCX dapat diunduh.
+6. Scan surat bertanda tangan dapat diunggah dan ditemukan kembali dari arsip.
+7. Surat DWP memakai kop, pola nomor, dan penandatangan DWP.
+8. Surat OSIS memakai kop, pola nomor bulan Romawi, dan dua penandatangan OSIS.
+9. Surat dengan lampiran daftar peserta tampil rapi pada halaman lampiran.
+10. Nomor batal tetap terlihat di buku agenda beserta alasannya dan tidak dipakai ulang.
+11. Guru tidak dapat melihat atau mengubah draft guru lain.
+12. Buku agenda dapat difilter dan diekspor ke Excel.
+13. Aplikasi dapat dipasang sebagai PWA di layar utama HP dengan ikon logo sekolah dan terbuka dalam mode standalone.
+14. Seluruh halaman utama nyaman dipakai pada lebar HP 360–390 px tanpa scroll horizontal, teks terpotong, atau tombol keluar layar.
+
+## 16. Pertanyaan untuk Client
+
+Pertanyaan berikut tidak menghalangi pembuatan mockup, tetapi perlu dikunci sebelum pembangunan penuh:
+
+1. Apakah nomor memang dikunci saat guru mengajukan, atau baru diberikan setelah Staff TU menyetujui?
+2. Apakah DWP dan OSIS benar-benar ikut dalam sistem yang sama?
+3. Siapa saja yang boleh membuat surat atas nama DWP dan OSIS?
+4. Kode klasifikasi apa saja yang resmi dipakai sekolah?
+5. Nomor terakhir buku agenda manual tahun berjalan untuk setiap unit dan kode apa?
+6. Apakah Kepala Sekolah perlu login untuk menyetujui surat, atau cukup tanda tangan basah?
+7. Apakah data guru dan siswa tersedia dalam Excel untuk diimpor?
+8. Surat masuk dan disposisi dibutuhkan pada versi pertama atau fase kedua?
+9. Apakah ada format kop resmi terbaru yang harus dipakai persis?
+10. Domain atau subdomain apa yang akan dipakai aplikasi?
+
+## 17. Urutan Kerja Berikutnya
+
+1. Client menyetujui PRD ringkas dan keputusan bawaan.
+2. Dibuat mockup UI Dashboard Guru, Wizard Buat Surat, Inbox Staff TU, Detail Surat, dan Buku Agenda.
+3. Mockup ditinjau bersama client.
+4. Struktur database dan aturan penomoran dibangun.
+5. MVP dibangun dan diuji memakai contoh surat nyata client.
+6. Data awal unit, kop, kode, penandatangan, dan nomor terakhir dimasukkan sebelum go-live.
