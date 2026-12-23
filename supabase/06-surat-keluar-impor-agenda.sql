@@ -30,7 +30,11 @@ comment on column public.tu_letters.imported_at is
 -- ------------------------------------------------------------
 -- RPC agenda metadata untuk semua pengguna login
 -- ------------------------------------------------------------
-create or replace function public.tu_outgoing_agenda()
+-- Drop dulu agar file ini tetap bisa diulang sesudah kolom waktu
+-- (created_at/imported_at) ditambahkan ke hasil RPC untuk panel
+-- Nomor Surat Terakhir di dashboard.
+drop function if exists public.tu_outgoing_agenda();
+create function public.tu_outgoing_agenda()
 returns table (
   id uuid,
   number_full text,
@@ -46,6 +50,8 @@ returns table (
   classification_code text,
   activity_code text,
   submitted_at timestamptz,
+  created_at timestamptz,
+  imported_at timestamptz,
   created_by uuid,
   imported boolean
 )
@@ -69,6 +75,8 @@ as $$
     c.code,
     l.activity_code,
     l.submitted_at,
+    l.created_at,
+    l.imported_at,
     l.created_by,
     l.imported_at is not null
   from public.tu_letters l

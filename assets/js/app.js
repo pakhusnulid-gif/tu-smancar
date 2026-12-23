@@ -527,6 +527,39 @@
   }
 
   /* ---------- dashboard ---------- */
+  /* Panel nomor surat terakhir memakai sumber yang sama persis dengan
+   * daftar Surat Keluar (agendaAllRows): Mode Demo dari data lokal,
+   * Mode Supabase dari RPC tu_outgoing_agenda, fallback surat yang
+   * boleh dibaca role ini. Hanya metadata, bukan isi surat. Urutan
+   * terakhir: tanggal surat, lalu waktu diajukan/dibuat/diimpor
+   * paling baru. Ini info nomor terakhir saja, bukan janji nomor
+   * berikutnya karena urutan berjalan per kode/unit. */
+  function latestNumberHTML() {
+    const rows = agendaAllRows().filter((r) => r.number_full);
+    const stamp = (r) => String(r.submitted_at || r.created_at || r.imported_at || '');
+    rows.sort((a, b) => String(b.letter_date || '').localeCompare(String(a.letter_date || ''))
+      || stamp(b).localeCompare(stamp(a))
+      || String(b.number_full).localeCompare(String(a.number_full)));
+    const last = rows[0];
+    const head = '<div class="latest-head"><h2>Nomor Surat Terakhir</h2>'
+      + '<button class="btn btn-outline btn-sm" data-nav="agenda">Lihat Surat Keluar</button></div>';
+    if (!last) {
+      return '<section class="card latest-number latest-empty">' + head
+        + '<p class="latest-none">Belum ada nomor surat tercatat.</p>'
+        + '<p class="muted small" style="margin:0">Nomor terakhir akan tampil di sini setelah '
+        + 'surat diajukan dan mendapat nomor, atau setelah agenda lama diimpor dari Excel.</p>'
+        + '</section>';
+    }
+    return '<section class="card latest-number">' + head
+      + '<div class="latest-value">' + esc(last.number_full) + '</div>'
+      + '<div class="latest-meta">' + esc(L.fmtDateShort(last.letter_date))
+      + ' &middot; ' + esc(last.unit_name || last.unit_slug || '-')
+      + (last.status ? ' &middot; ' + esc(D.STATUS[last.status] || last.status) : '')
+      + '</div>'
+      + (last.subject ? '<div class="latest-subject">' + esc(last.subject) + '</div>' : '')
+      + '</section>';
+  }
+
   function viewDashboard() {
     const letters = Store.state.letters;
     const mine = myLetters();
@@ -559,7 +592,8 @@
       + '<p class="muted">Selamat datang, ' + esc(Store.user.full_name) + '. '
       + (Store.mode === 'demo' ? 'Anda berada di <strong>Mode Demo</strong> dengan data contoh fiktif.' : '')
       + '</p>'
-      + '<div class="grid grid-stats" style="margin:16px 0">'
+      + latestNumberHTML()
+      + '<div class="grid grid-stats" style="margin:14px 0 16px">'
       + stats.map((s) => '<div class="stat-card ' + s.cls + '"><div class="stat-num">'
         + s.n + '</div><div class="stat-label">' + esc(s.label) + '</div></div>').join('')
       + '</div>'

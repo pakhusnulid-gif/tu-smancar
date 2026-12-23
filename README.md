@@ -6,7 +6,7 @@ Aplikasi web pengajuan dan administrasi surat untuk **SMA Negeri 1 Bancar** deng
 
 ## Fitur utama
 
-- Dashboard per role (Guru/Panitia, Staff TU, Admin TU)
+- Dashboard per role (Guru/Panitia, Staff TU, Admin TU) dengan panel **Nomor Surat Terakhir** (nomor, tanggal, unit, status, perihal surat keluar bernomor paling baru dari sumber yang sama dengan daftar Surat Keluar, termasuk hasil impor agenda; keadaan kosong dijelaskan bila belum ada nomor tercatat) dan tombol ke Surat Keluar. Di HP kartu statistik dashboard tampil grid 2 kolom hemat ruang
 - Wizard Buat Surat 4 langkah: Jenis Surat → Isi Surat → Lampiran → Pratinjau A4 berkop
 - Unit penerbit Sekolah, DWP, dan OSIS dengan kop, pola nomor, dan penandatangan masing-masing
 - 12 template awal: peminjaman alat/tempat, dispensasi, undangan, surat tugas, keterangan guru aktif, keterangan kelakuan baik, rekomendasi lomba, pernyataan anggota DWP, ucapan terima kasih, permohonan pemateri, pemberitahuan kegiatan internal (kode 400.3.8, dari contoh surat TU 2026), dan surat umum terstruktur
@@ -24,7 +24,7 @@ Aplikasi web pengajuan dan administrasi surat untuk **SMA Negeri 1 Bancar** deng
 - Notifikasi toast di dalam aplikasi (sukses hijau, gagal merah, info biru laut) untuk semua aksi, modal konfirmasi aplikasi untuk hapus/batal, overlay dan spinner loading pada tombol proses, serta indikator progres saat berpindah halaman. Tidak memakai dialog bawaan browser
 - Isian wizard Buat Surat tersimpan otomatis di perangkat setiap perubahan (per pengguna login): pindah menu, refresh, atau tab tertutup tidak menghilangkan isian; Memilih unit/template saja tidak memicu simpanan otomatis; autosave dan tombol **Kosongkan Isian** hanya muncul sesudah isian formulir sungguhan diketik. Kembali ke Buat Surat memulihkan isian di langkah terakhir dengan indikator "Tersimpan otomatis" tanpa dialog. Simpanan otomatis dibersihkan setelah surat diajukan atau disimpan sebagai draft resmi
 - **Impor agenda surat keluar lama dari Excel/CSV** khusus Admin TU di menu Surat Keluar: unduh template Excel/CSV (Nomor Surat, Tanggal Surat, Unit, Perihal, Penerima, Pengaju, Status), unggah file .xlsx/.csv, periksa pratinjau baris siap/duplikat/bermasalah, lalu impor. Nomor persis seperti di Excel termasuk sisipan desimal, duplikat dilewati, dan penghitung nomor berikutnya mengikuti nomor urut tertinggi hasil impor per unit/kode/tahun sehingga surat baru tidak bentrok dengan agenda lama
-- PWA yang dapat dipasang di layar utama HP (manifest, ikon logo sekolah, tombol Pasang Aplikasi, service worker app shell) dan wajib responsif di HP: bottom navigation, sidebar drawer, tabel menjadi kartu, formulir satu kolom, pratinjau A4 pas lebar layar
+- PWA yang dapat dipasang di layar utama HP (manifest, ikon logo sekolah, tombol Pasang Aplikasi, service worker app shell) dan wajib responsif di HP: bottom navigation, sidebar drawer, kartu statistik dashboard grid 2 kolom, tabel menjadi kartu, formulir satu kolom, pratinjau A4 pas lebar layar
 
 ## Status penerapan
 

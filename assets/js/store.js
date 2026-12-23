@@ -83,6 +83,7 @@
           status: l.status, cancel_reason: l.cancel_reason || null,
           classification_code: l.classification_code || '',
           activity_code: l.activity_code || '', submitted_at: l.submitted_at || null,
+          created_at: l.created_at || null,
           created_by: l.created_by, imported: !!(l.form_data && l.form_data.imported)
         }));
       return this.state.agenda;

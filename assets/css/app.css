@@ -157,6 +157,16 @@ h3{font-size:15px;margin:0 0 8px;color:var(--blue-900)}
 .stat-card.green{border-top-color:var(--green)}
 .stat-num{font-size:30px;font-weight:800;color:var(--blue-900);line-height:1.1}
 .stat-label{color:var(--muted);font-size:13px}
+/* panel nomor surat terakhir di dashboard: ringkas, satu baris info */
+.latest-number{padding:14px 16px;margin-top:14px;border-top:4px solid var(--gold)}
+.latest-head{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.latest-head h2{margin:0;font-size:15.5px}
+.latest-head .btn{flex:0 0 auto}
+.latest-value{font-family:ui-monospace,Consolas,monospace;font-size:20px;font-weight:800;
+  color:var(--blue-900);margin-top:6px;overflow-wrap:anywhere;line-height:1.3}
+.latest-meta{color:var(--muted);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.latest-subject{font-weight:700;color:var(--ink);font-size:14px;margin-top:4px;overflow-wrap:anywhere}
+.latest-none{font-weight:800;color:var(--blue-900);margin:8px 0 2px}
 .badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;
   border-radius:999px;padding:3px 10px;white-space:nowrap}
 .b-draft{background:#eceff1;color:#546e7a}
@@ -333,6 +343,17 @@ input[type="range"]{width:100%;min-height:44px;accent-color:var(--gold-dark)}
 @media (max-width:760px){
   .view{padding:16px 14px 110px}
   h1{font-size:21px}
+  /* kartu statistik dashboard: grid 2 kolom hemat ruang di HP,
+     bukan bertumpuk satu-satu selebar layar */
+  .grid-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stat-card{padding:12px;min-height:88px}
+  .stat-card:last-child:nth-child(odd){grid-column:1/-1}
+  .stat-num{font-size:26px}
+  .stat-label{font-size:12.5px;line-height:1.35;overflow-wrap:break-word}
+  .latest-number{padding:12px 14px;margin-top:12px}
+  .latest-head h2{font-size:14.5px}
+  .latest-value{font-size:17px}
+  .latest-subject{font-size:13.5px}
   .sidebar{
     position:fixed;left:0;top:0;transform:translateX(-105%);
     transition:transform .25s ease;width:min(84vw,300px);flex-basis:auto;

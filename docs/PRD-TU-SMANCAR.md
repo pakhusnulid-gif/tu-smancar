@@ -304,6 +304,8 @@ Pengaturan Admin
 
 Menampilkan tindakan yang harus dilakukan guru, bukan sekadar statistik. Kartu terpenting adalah surat **Perlu Revisi**, draft yang belum diajukan, dan pengajuan yang sedang menunggu TU.
 
+Dashboard semua role (Guru/Panitia, Staff TU, Admin TU) menampilkan panel ringkas **Nomor Surat Terakhir** di bawah sambutan: nomor surat keluar bernomor paling baru beserta tanggal, unit, status, dan perihal, diambil dari sumber yang sama dengan daftar Surat Keluar (termasuk hasil impor agenda lama; draft tidak dihitung), dengan tombol ke Surat Keluar. Bila belum ada nomor tercatat, panel menjelaskan nomor akan tampil setelah surat diajukan atau agenda lama diimpor. Panel ini info nomor terakhir saja, bukan janji nomor berikutnya karena urutan berjalan per kode/unit. Di HP kartu statistik dashboard tampil sebagai grid 2 kolom hemat ruang dengan label utuh; jumlah kartu ganjil membuat kartu terakhir melebar dua kolom.
+
 ### 10.2 Wizard Buat Surat
 
 Empat langkah:
