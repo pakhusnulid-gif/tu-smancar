@@ -78,6 +78,61 @@ h3{font-size:15px;margin:0 0 8px;color:var(--blue-900)}
   font-weight:700;color:var(--muted);min-height:36px}
 .role-switch button.active{background:var(--blue-900);color:#fff}
 
+/* lonceng notifikasi */
+.notif-wrap{position:relative;flex:0 0 auto}
+.notif-btn{
+  position:relative;width:44px;height:44px;display:grid;place-items:center;
+  background:#fff;border:1px solid var(--line);border-radius:11px;color:var(--blue-900);
+}
+.notif-btn:hover{border-color:var(--gold);background:#fff8e1}
+.notif-badge{
+  position:absolute;top:-7px;right:-7px;min-width:21px;height:21px;padding:0 5px;
+  background:var(--red);color:#fff;border:2px solid var(--cream-2);border-radius:999px;
+  font-size:11px;font-weight:800;display:grid;place-items:center;line-height:1;
+}
+.notif-scrim{display:none}
+.notif-panel{
+  position:fixed;right:18px;top:76px;z-index:60;
+  width:min(400px,calc(100vw - 24px));max-height:min(72vh,580px);overflow:auto;
+  background:var(--paper);border:1px solid var(--line);border-radius:16px;
+  box-shadow:0 24px 60px rgba(4,38,60,.28);
+}
+.notif-head{
+  position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:10px;
+  justify-content:space-between;padding:14px 16px;
+  background:var(--paper);border-bottom:1px solid var(--line);
+}
+.notif-head strong{color:var(--blue-900);font-size:15.5px}
+.notif-list{display:flex;flex-direction:column}
+.notif-item{
+  display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;
+  background:none;border:0;border-bottom:1px solid var(--line-2);
+  padding:13px 16px;min-height:44px;color:var(--ink);
+}
+.notif-item:last-child{border-bottom:0}
+.notif-item:hover{background:var(--cream-2)}
+.notif-item.unread{background:#fff8e1}
+.notif-item.unread:hover{background:#fff3d6}
+.notif-dot{
+  width:10px;height:10px;border-radius:50%;flex:0 0 auto;margin-top:6px;
+  background:transparent;border:1px solid var(--line-2);
+}
+.notif-item.unread .notif-dot{background:var(--gold);border-color:var(--gold-dark)}
+.notif-body{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.notif-title{font-weight:800;color:var(--blue-900);font-size:14px}
+.notif-item:not(.unread) .notif-title{font-weight:700;color:var(--muted)}
+.notif-summary{font-size:13px;overflow-wrap:anywhere}
+.notif-meta,.notif-note{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.notif-note{color:#8a6100}
+.notif-time{font-size:11.5px;color:var(--muted);margin-top:2px}
+.notif-empty{
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:34px 22px;text-align:center;color:var(--muted);
+}
+.notif-empty .big{color:var(--gold-dark);display:grid;place-items:center}
+.notif-empty .big svg{width:34px;height:34px}
+.notif-empty strong{color:var(--blue-900)}
+
 /* ---------- komponen umum ---------- */
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
@@ -269,6 +324,14 @@ table.data tr.row-batal .letter-number{text-decoration:line-through}
   .user-meta{display:none}
   .role-switch{margin-left:auto}
   .role-switch button{padding:7px 10px;font-size:12px;white-space:nowrap}
+  .notif-scrim{
+    display:block;position:fixed;inset:0;z-index:55;background:rgba(4,38,60,.45);
+  }
+  .notif-panel{
+    position:fixed;left:10px;right:10px;top:auto;width:auto;z-index:60;
+    bottom:calc(84px + env(safe-area-inset-bottom));max-height:72vh;
+    border-radius:18px;
+  }
   .form-grid{grid-template-columns:1fr}
   .participant-row{grid-template-columns:1fr}
   .letter-card{flex-direction:column}
@@ -324,7 +387,7 @@ table.data tr.row-batal .letter-number{text-decoration:line-through}
 .print-area{display:none}
 @media print{
   body{background:#fff}
-  .app-shell,.offline-bar,.toast-root,.modal-scrim{display:none !important}
+  .app-shell,.offline-bar,.toast-root,.modal-scrim,.notif-panel,.notif-scrim{display:none !important}
   .print-area{display:block}
   .print-area .a4{box-shadow:none;width:auto;max-width:none;margin:0;padding:0;font-size:12pt}
   @page{size:A4;margin:16mm 18mm 16mm 20mm}

@@ -100,6 +100,9 @@
     d.setHours(hour || 8, 0, 0, 0);
     return d.toISOString();
   }
+  function isoHoursAgo(hours) {
+    return new Date(Date.now() - hours * 3600000).toISOString();
+  }
   function dateOnly(days) {
     const d = new Date();
     d.setDate(d.getDate() + days);
@@ -121,6 +124,7 @@
       submitted_at: null, created_at: isoDaysFromNow(-1, 9), updated_at: isoDaysFromNow(-1, 9)
     }, o);
     const hist = (to, by, note, days) => ({ from_status: null, to_status: to, changed_by_name: by, note: note || '', created_at: isoDaysFromNow(days || 0, 9) });
+    const histAt = (to, by, note, iso) => ({ from_status: null, to_status: to, changed_by_name: by, note: note || '', created_at: iso });
 
     return [
       mk({
@@ -128,9 +132,9 @@
         recipient_name: 'Bapak Camat Bancar', subject: 'Permohonan Peminjaman Tenda',
         applicant_role: 'Panitia P5', status: 'diajukan',
         series_key: 'sekolah:005:' + year + ':-', sequence_number: 137,
-        number_full: '005/137/101.6.22.6/' + year, submitted_at: isoDaysFromNow(0, 8),
+        number_full: '005/137/101.6.22.6/' + year, submitted_at: isoHoursAgo(2),
         form_data: { activity: 'Gelar Karya P5 dan Unjuk Kreativitas Siswa', extra: '11 set tenda UMKM' },
-        history: [hist('diajukan', DEMO_USERS.guru.full_name, 'Nomor terkunci: 005/137/101.6.22.6/' + year, 0)]
+        history: [histAt('diajukan', DEMO_USERS.guru.full_name, 'Nomor terkunci: 005/137/101.6.22.6/' + year, isoHoursAgo(2))]
       }),
       mk({
         id: 'demo-surat-revisi', template_slug: 'permohonan-dispensasi',
@@ -155,13 +159,13 @@
         applicant_role: 'Pembina Ekstrakurikuler', recipient_name: 'Panitia Lomba Debat Kabupaten Tuban',
         subject: 'Surat Rekomendasi Lomba Debat', status: 'diajukan',
         series_key: 'sekolah:400.3:' + year + ':-', sequence_number: 78,
-        number_full: '400.3/078/101.6.22.6/' + year, submitted_at: isoDaysFromNow(0, 7),
+        number_full: '400.3/078/101.6.22.6/' + year, submitted_at: isoHoursAgo(3),
         form_data: { activity: 'Lomba Debat Bahasa Indonesia tingkat kabupaten', extra: 'Lomba Debat Bahasa Indonesia' },
         participants: [
           { full_name: 'Siswa Contoh Satu', class_or_position: 'XI-1', organization_role: 'Peserta' },
           { full_name: 'Siswa Contoh Dua', class_or_position: 'XI-2', organization_role: 'Peserta' }
         ],
-        history: [hist('diajukan', 'Budi Santoso, S.Pd.', 'Nomor terkunci: 400.3/078/101.6.22.6/' + year, 0)]
+        history: [histAt('diajukan', 'Budi Santoso, S.Pd.', 'Nomor terkunci: 400.3/078/101.6.22.6/' + year, isoHoursAgo(3))]
       }),
       mk({
         id: 'demo-surat-dwp', unit_slug: 'dwp', template_slug: 'pernyataan-anggota-dwp', classification_code: '',

@@ -11,7 +11,8 @@
     detailId: null,
     wizard: null,
     filters: { agendaUnit: '', agendaStatus: '', agendaSearch: '', myStatus: '', inboxStatus: 'diajukan' },
-    drawerOpen: false
+    drawerOpen: false,
+    notifOpen: false
   };
 
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -22,6 +23,151 @@
   const inboxLetters = () => Store.state.letters
     .filter((l) => l.status !== 'draft')
     .sort((a, b) => String(a.event_start || '').localeCompare(String(b.event_start || '')));
+
+  /* ---------- notifikasi lonceng ----------
+   * Notifikasi diturunkan dari riwayat status surat (tu_letter_status_history
+   * di mode Supabase, history lokal di mode demo), tanpa tabel baru. Status
+   * terbaca disimpan lokal per pengguna/role. */
+  const NOTIF_READ_PREFIX = 'tu-smancar-notif-read-v1:';
+  function notifReadKey() {
+    return NOTIF_READ_PREFIX + Store.mode + ':' + (Store.user ? Store.user.id : '-');
+  }
+  function notifReadIds() {
+    try {
+      const raw = localStorage.getItem(notifReadKey());
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch (e) { return new Set(); }
+  }
+  function saveNotifReadIds(ids) {
+    try { localStorage.setItem(notifReadKey(), JSON.stringify(Array.from(ids).slice(-300))); }
+    catch (e) { /* abaikan */ }
+  }
+  function relTime(iso) {
+    const t = new Date(iso).getTime();
+    if (!t) return '';
+    const diff = Date.now() - t;
+    const menit = Math.floor(diff / 60000);
+    if (menit < 1) return 'baru saja';
+    if (menit < 60) return menit + ' menit lalu';
+    const jam = Math.floor(menit / 60);
+    if (jam < 24) return jam + ' jam lalu';
+    const hari = Math.floor(jam / 24);
+    if (hari === 1) return 'kemarin';
+    if (hari < 7) return hari + ' hari lalu';
+    return L.fmtDateShort(iso);
+  }
+  const NOTIF_TITLES_GURU = {
+    perlu_revisi: 'Surat perlu revisi',
+    disetujui_tu: 'Surat disetujui TU',
+    menunggu_tanda_tangan: 'Menunggu tanda tangan',
+    terbit: 'Surat terbit',
+    batal: 'Nomor surat dibatalkan'
+  };
+  function notifications() {
+    if (!Store.user) return [];
+    const readIds = notifReadIds();
+    const list = [];
+    Store.state.letters.forEach((letter) => {
+      (letter.history || []).forEach((h, idx) => {
+        const id = letter.id + '|' + h.to_status + '|' + (h.created_at || idx);
+        const actorIsMe = h.changed_by
+          ? h.changed_by === Store.user.id
+          : (h.changed_by_name && h.changed_by_name === Store.user.full_name);
+        let title = null;
+        let autoRead = false;
+        if (isStaff() && h.to_status === 'diajukan' && letter.created_by !== Store.user.id) {
+          title = h.from_status === 'perlu_revisi'
+            ? 'Pengajuan diajukan ulang setelah revisi'
+            : 'Pengajuan surat baru';
+          // Pengajuan yang sudah diproses TU tidak lagi dihitung belum dibaca,
+          // tetapi tetap tampil di daftar sebagai riwayat.
+          autoRead = letter.status !== 'diajukan';
+        } else if (letter.created_by === Store.user.id
+          && NOTIF_TITLES_GURU[h.to_status] && !actorIsMe) {
+          title = NOTIF_TITLES_GURU[h.to_status];
+        }
+        if (!title) return;
+        const note = h.note && !/^Nomor terkunci/.test(h.note) ? h.note : '';
+        list.push({
+          id, letterId: letter.id, title, status: h.to_status,
+          number: letter.number_full || 'Belum bernomor',
+          subject: letter.subject || '(tanpa perihal)',
+          creator: letter.creator_name || '',
+          applicantRole: letter.applicant_role || '',
+          note, createdAt: h.created_at || letter.updated_at || letter.created_at,
+          read: autoRead || readIds.has(id)
+        });
+      });
+    });
+    return list
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+      .slice(0, 30);
+  }
+  function unreadNotifCount() {
+    return notifications().filter((n) => !n.read).length;
+  }
+  function markNotifRead(id) {
+    const ids = notifReadIds();
+    ids.add(id);
+    saveNotifReadIds(ids);
+  }
+  function markAllNotifRead() {
+    const ids = notifReadIds();
+    notifications().forEach((n) => ids.add(n.id));
+    saveNotifReadIds(ids);
+  }
+  function bellSVG() {
+    return '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor"'
+      + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+      + '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>'
+      + '<path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+  }
+  function notifPanelHTML(list, unread) {
+    if (!ui.notifOpen) return '';
+    return '<div class="notif-scrim" data-notif-close></div>'
+      + '<div class="notif-panel" role="dialog" aria-label="Notifikasi">'
+      + '<div class="notif-head"><div><strong>Notifikasi</strong>'
+      + '<div class="small muted">' + (unread
+        ? unread + ' belum dibaca'
+        : 'Semua sudah dibaca') + '</div></div>'
+      + (list.length
+        ? '<button class="btn btn-outline btn-sm" data-notif-read-all'
+          + (unread ? '' : ' disabled') + '>Tandai semua dibaca</button>'
+        : '')
+      + '</div>'
+      + (list.length
+        ? '<div class="notif-list">' + list.map((n) =>
+          '<button class="notif-item' + (n.read ? '' : ' unread') + '" data-notif-item="'
+          + esc(n.id) + '" data-notif-letter="' + esc(n.letterId) + '">'
+          + '<span class="notif-dot" aria-hidden="true"></span>'
+          + '<span class="notif-body">'
+          + '<span class="notif-title">' + esc(n.title) + '</span>'
+          + '<span class="notif-summary"><span class="letter-number">' + esc(n.number)
+          + '</span> · ' + esc(n.subject) + '</span>'
+          + (isStaff() && n.creator
+            ? '<span class="notif-meta">Pengaju: ' + esc(n.creator)
+              + (n.applicantRole ? ' (' + esc(n.applicantRole) + ')' : '') + '</span>' : '')
+          + (n.note ? '<span class="notif-note">Catatan TU: ' + esc(n.note) + '</span>' : '')
+          + '<span class="notif-time">' + esc(relTime(n.createdAt)) + '</span>'
+          + '</span></button>').join('') + '</div>'
+        : '<div class="notif-empty"><span class="big">' + bellSVG() + '</span>'
+          + '<strong>Belum ada notifikasi</strong>'
+          + '<span class="small muted">' + (isStaff()
+            ? 'Pengajuan surat baru dari guru akan muncul di sini.'
+            : 'Kabar keputusan Staff TU atas surat Anda akan muncul di sini.')
+          + '</span></div>')
+      + '</div>';
+  }
+  function notifBellHTML(list, unread) {
+    return '<div class="notif-wrap">'
+      + '<button class="notif-btn" data-action="notif-toggle" aria-expanded="' + ui.notifOpen
+      + '" aria-label="Notifikasi' + (unread ? ', ' + unread + ' belum dibaca' : '') + '">'
+      + bellSVG()
+      + (unread ? '<span class="notif-badge">' + (unread > 99 ? '99+' : unread) + '</span>' : '')
+      + '</button>'
+      + '</div>';
+  }
 
   function toast(msg, isError) {
     const el = document.createElement('div');
@@ -102,6 +248,7 @@
       sidebar.style.display = 'none';
       bottom.style.display = 'none';
       topbar.innerHTML = '';
+      $('#notif-root').innerHTML = '';
       return;
     }
     sidebar.style.display = '';
@@ -137,6 +284,11 @@
     sidebar.classList.toggle('open', ui.drawerOpen);
     $('#drawer-scrim').hidden = !ui.drawerOpen;
 
+    const notifList = notifications();
+    const notifUnread = notifList.filter((n) => !n.read).length;
+    // Panel dirender di root body agar posisi fixed-nya tidak terpengaruh
+    // backdrop-filter topbar (yang menjadi containing block di HP).
+    $('#notif-root').innerHTML = notifPanelHTML(notifList, notifUnread);
     const initials = Store.user.full_name.split(/\s+/).slice(0, 2)
       .map((w) => w[0]).join('').toUpperCase();
     topbar.innerHTML =
@@ -150,6 +302,7 @@
             + '>' + esc({ guru: 'Guru', staff_tu: 'TU', admin_tu: 'Admin' }[r]) + '</button>').join('')
           + '</div>'
         : '')
+      + notifBellHTML(notifList, notifUnread)
       + '<button class="btn btn-outline btn-sm" data-install-btn>Pasang Aplikasi</button>'
       + '<div class="user-chip"><div class="avatar">' + esc(initials) + '</div>'
       + '<div class="user-meta"><div class="name">' + esc(Store.user.full_name) + '</div>'
@@ -173,8 +326,32 @@
       + '</button>').join('');
 
     $$('[data-nav]').forEach((b) => b.addEventListener('click', () => navigate(b.dataset.nav)));
+    const notifBtn = $('[data-action="notif-toggle"]', topbar);
+    if (notifBtn) notifBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ui.notifOpen = !ui.notifOpen;
+      renderShell();
+    });
+    const notifPanel = $('.notif-panel');
+    if (notifPanel) notifPanel.addEventListener('click', (e) => e.stopPropagation());
+    const notifScrim = $('[data-notif-close]');
+    if (notifScrim) notifScrim.addEventListener('click', () => {
+      ui.notifOpen = false;
+      renderShell();
+    });
+    const readAllBtn = $('[data-notif-read-all]');
+    if (readAllBtn) readAllBtn.addEventListener('click', () => {
+      markAllNotifRead();
+      renderShell();
+    });
+    $$('[data-notif-item]').forEach((b) => b.addEventListener('click', () => {
+      markNotifRead(b.dataset.notifItem);
+      ui.notifOpen = false;
+      openDetail(b.dataset.notifLetter);
+    }));
     $$('[data-role]').forEach((b) => b.addEventListener('click', () => {
       Store.setDemoRole(b.dataset.role);
+      ui.notifOpen = false;
       ui.route = 'dashboard';
       render();
       toast('Role demo diganti menjadi ' + D.ROLES[b.dataset.role] + '.');
@@ -186,6 +363,10 @@
     const resetBtn = $('[data-action="reset-demo"]');
     if (resetBtn) resetBtn.addEventListener('click', () => {
       Store.resetDemo();
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith(NOTIF_READ_PREFIX))
+        .forEach((k) => localStorage.removeItem(k));
+      ui.notifOpen = false;
       ui.route = 'dashboard';
       render();
       toast('Data demo diatur ulang.');
@@ -196,6 +377,7 @@
 
   function navigate(route) {
     ui.drawerOpen = false;
+    ui.notifOpen = false;
     if (route === 'menu') { ui.drawerOpen = true; renderShell(); return; }
     if (route === 'buat') { startWizard(); return; }
     ui.route = route;
@@ -1008,6 +1190,19 @@
       ui.route = hash;
     }
   }
+
+  document.addEventListener('click', (e) => {
+    if (ui.notifOpen && !e.target.closest('.notif-wrap') && !e.target.closest('.notif-panel')) {
+      ui.notifOpen = false;
+      renderShell();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && ui.notifOpen) {
+      ui.notifOpen = false;
+      renderShell();
+    }
+  });
 
   window.TU_APP = { toast, modal, render };
 

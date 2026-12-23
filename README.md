@@ -13,6 +13,7 @@ Aplikasi web pengajuan dan administrasi surat untuk **SMA Negeri 1 Bancar** deng
 - Penomoran terkunci saat pengajuan: Sekolah `kode/nomor/101.6.22.6/tahun`, DWP `nomor/DWP.SMAN1BANCAR/tahun`, OSIS `nomor/kegiatan/OSIS.SMAN1BANCAR/bulan Romawi/tahun`
 - Alur status: Draft → Diajukan → Perlu Revisi (nomor tetap sama) → Disetujui TU → Menunggu Tanda Tangan → Terbit → Terkirim → Diarsipkan; Batal wajib alasan dan nomor tidak dipakai ulang
 - Inbox Staff TU, Detail Surat dengan riwayat status dan catatan revisi, Buku Agenda dengan filter unit/status/pencarian dan ekspor CSV untuk Excel
+- Lonceng notifikasi di header dengan badge jumlah belum dibaca: Staff TU/Admin TU menerima pemberitahuan pengajuan baru dan pengajuan ulang setelah revisi; guru menerima kabar suratnya diminta revisi, disetujui, menunggu tanda tangan, terbit, atau dibatalkan. Klik notifikasi membuka Detail Surat terkait; ada tombol Tandai semua dibaca. Notifikasi diturunkan dari riwayat status surat, tanpa tabel tambahan
 - Tombol konfirmasi WhatsApp dengan teks formal terisi otomatis (prefilled): guru mengirim konfirmasi ke WA TU setelah mengajukan, Staff TU mengabari guru setelah memutuskan. Tanpa WhatsApp Business Platform dan tanpa gateway berbayar
 - Cetak/PDF lewat print stylesheet A4 bersih dan unduh DOCX
 - PWA yang dapat dipasang di layar utama HP (manifest, ikon logo sekolah, tombol Pasang Aplikasi, service worker app shell) dan wajib responsif di HP: bottom navigation, sidebar drawer, tabel menjadi kartu, formulir satu kolom, pratinjau A4 pas lebar layar

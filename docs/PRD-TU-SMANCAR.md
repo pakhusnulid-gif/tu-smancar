@@ -399,6 +399,7 @@ Entitas utama aplikasi:
 - 10–11 template awal
 - Workflow Draft → Diajukan → Perlu Revisi → Disetujui → Terbit → Diarsipkan
 - Inbox pemeriksaan Staff TU
+- Lonceng notifikasi di header dengan badge jumlah belum dibaca: Staff TU dan Admin TU menerima pemberitahuan pengajuan surat baru serta pengajuan ulang setelah revisi; guru menerima kabar suratnya diminta revisi, disetujui TU, menunggu tanda tangan, terbit, atau dibatalkan, lengkap dengan catatan TU bila ada. Klik notifikasi membuka Detail Surat terkait sekaligus menandainya terbaca, dan tersedia tombol Tandai semua dibaca. Notifikasi diturunkan dari riwayat status surat, tanpa tabel tambahan; status terbaca disimpan lokal per pengguna
 - Buku agenda dan nomor batal
 - Unduh PDF dan DOCX
 - Unggah scan final
