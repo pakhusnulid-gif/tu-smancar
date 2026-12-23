@@ -2,7 +2,7 @@
 
 Aplikasi web pengajuan dan administrasi surat untuk **SMA Negeri 1 Bancar** dengan role **Guru/Panitia**, **Staff TU**, dan **Admin TU**. Guru yang menjadi panitia kegiatan membuat surat sendiri lewat template resmi, mengajukan, dan langsung memperoleh nomor surat yang terkunci sistem. Staff TU memeriksa, meminta revisi bila perlu, menyetujui, dan mengarsipkan surat final.
 
-> Motto sekolah: *Satwika Bhakti Mayadnya*. Identitas visual aplikasi mengikuti logo resmi sekolah: biru laut/globe, krem perisai, kuning emas, merah hemat untuk status batal.
+> Identitas visual aplikasi mengikuti logo resmi sekolah: biru laut/globe, krem perisai, kuning emas, merah hemat untuk status batal.
 
 ## Fitur utama
 

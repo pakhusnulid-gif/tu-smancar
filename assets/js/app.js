@@ -341,7 +341,7 @@
       '<div class="brand"><img src="assets/logo.svg" alt="Logo SMA Negeri 1 Bancar">'
       + '<div><div class="brand-name">TU SMANCAR</div>'
       + '<div class="brand-sub">Surat-Menyurat<br>SMA Negeri 1 Bancar</div>'
-      + '<div class="brand-motto">Satwika Bhakti Mayadnya</div></div></div>'
+      + '</div></div>'
       + '<div class="nav-group"><div class="nav-group-title">Menu '
       + esc(D.ROLES[Store.user.role]) + '</div>'
       + items.map((m) =>
@@ -2090,8 +2090,7 @@
   function viewLogin() {
     return '<div class="login-wrap"><div class="login-card">'
       + '<img src="assets/logo.svg" alt="Logo SMA Negeri 1 Bancar">'
-      + '<h1>TU SMANCAR</h1><p class="muted">Surat-Menyurat SMA Negeri 1 Bancar<br>'
-      + '<em>Satwika Bhakti Mayadnya</em></p>'
+      + '<h1>TU SMANCAR</h1><p class="muted">Surat-Menyurat SMA Negeri 1 Bancar</p>'
       + '<form id="login-form">'
       + '<label class="field"><span>Email</span><input class="input" type="email" id="login-email" required autocomplete="username"></label>'
       + '<label class="field"><span>Kata Sandi</span><input class="input" type="password" id="login-password" required autocomplete="current-password"></label>'
