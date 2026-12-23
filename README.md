@@ -18,28 +18,26 @@ Aplikasi web pengajuan dan administrasi surat untuk **SMA Negeri 1 Bancar** deng
 - Cetak/PDF lewat print stylesheet A4 bersih dan unduh DOCX
 - PWA yang dapat dipasang di layar utama HP (manifest, ikon logo sekolah, tombol Pasang Aplikasi, service worker app shell) dan wajib responsif di HP: bottom navigation, sidebar drawer, tabel menjadi kartu, formulir satu kolom, pratinjau A4 pas lebar layar
 
+## Status penerapan
+
+- Database Supabase **sudah live**: skema `supabase/01-skema-database-mvp.sql` sudah dijalankan dengan hasil verifikasi `units = 3`, `templates = 11`, `classification_codes = 3`, `signatories = 4`, `storage_bucket = 1`.
+- Admin TU pertama (`admin@smancar.sch.id`, role `admin_tu`) sudah dibuat.
+- `assets/js/config.js` sudah terisi URL dan publishable key project Supabase sekolah, sehingga aplikasi langsung berjalan dalam **Mode Supabase** dan menampilkan layar login email/kata sandi.
+- Langkah berikutnya: deploy ke Cloudflare Pages, login sebagai Admin TU, lalu isi nomor WhatsApp TU per unit, nama penandatangan, label kode klasifikasi, dan nomor awal migrasi dari buku agenda manual.
+
 ## Dua mode data
 
-### 1. Mode Demo (bawaan)
+### 1. Mode Supabase (produksi, bawaan saat ini)
 
-Bila `assets/js/config.js` kosong, aplikasi berjalan sebagai **Mode Demo**: data contoh fiktif tersimpan di `localStorage` perangkat, ada pengalih role Guru/Staff TU/Admin TU di bagian atas, dan seluruh alur dapat dicoba penuh tanpa server. Cocok untuk presentasi ke client dan pelatihan.
-
-Catatan: data demo hanya ada di browser masing-masing pengguna dan dapat diatur ulang dari menu **Atur Ulang Data Demo**.
-
-### 2. Mode Supabase (produksi)
-
-Isi `assets/js/config.js` dengan URL dan anon/publishable key project Supabase sekolah:
-
-```js
-window.TU_CONFIG = {
-  SUPABASE_URL: 'https://abcdefgh.supabase.co',
-  SUPABASE_ANON_KEY: 'anon-key-anda'
-};
-```
-
-Jangan pernah menulis `service_role` key atau secret apa pun di file tersebut karena file itu terkirim ke browser setiap pengguna. Keamanan data dijaga Row Level Security di database.
+Aplikasi terhubung ke project Supabase sekolah melalui `assets/js/config.js`. Publishable key di file tersebut adalah kunci publik aplikasi web; jangan pernah menulis `service_role` key atau secret apa pun di file itu karena file tersebut terkirim ke browser setiap pengguna. Keamanan data dijaga Row Level Security di database.
 
 Pada mode ini pengguna login dengan email/kata sandi Supabase Auth, role dibaca dari tabel `tu_profiles`, pengajuan memakai RPC `tu_submit_letter` (penguncian nomor atomik), perubahan status memakai RPC `tu_transition_letter`, dan scan final diunggah ke bucket privat `surat-smancar`.
+
+### 2. Mode Demo (cadangan)
+
+Bila `assets/js/config.js` dikosongkan, aplikasi berjalan sebagai **Mode Demo**: data contoh fiktif tersimpan di `localStorage` perangkat, ada pengalih role Guru/Staff TU/Admin TU di bagian atas, dan seluruh alur dapat dicoba penuh tanpa server. Cocok untuk presentasi dan pelatihan.
+
+Catatan: data demo hanya ada di browser masing-masing pengguna dan dapat diatur ulang dari menu **Atur Ulang Data Demo**.
 
 ## Menjalankan lokal
 
@@ -61,6 +59,8 @@ Lalu buka `http://localhost:8080`. Membuka `index.html` langsung dari file juga 
 4. Setelah domain final diketahui, tautan detail surat pada pesan WhatsApp otomatis mengikuti domain tersebut.
 
 ## Menghubungkan Supabase
+
+Langkah 1–6 di bawah **sudah selesai** untuk project TU SMANCAR saat ini; dicantumkan sebagai catatan bila suatu saat perlu memasang ulang di project baru.
 
 1. Buat project Supabase khusus TU SMANCAR.
 2. Buka **SQL Editor → New query**, tempel seluruh isi `supabase/01-skema-database-mvp.sql`, lalu **Run**.
@@ -85,7 +85,7 @@ offline.html                Halaman cadangan saat offline
 manifest.webmanifest        Manifest PWA
 sw.js                       Service worker app shell
 assets/css/app.css          Seluruh gaya, termasuk responsif HP dan cetak A4
-assets/js/config.js         Konfigurasi Supabase (kosong = Mode Demo)
+assets/js/config.js         Konfigurasi Supabase sekolah (terisi = Mode Supabase)
 assets/js/data.js           Unit, kode, penandatangan, template, data contoh demo
 assets/js/store.js          Lapisan data Mode Demo dan Mode Supabase
 assets/js/letter.js         Isi surat, pratinjau A4, pesan WA formal, DOCX

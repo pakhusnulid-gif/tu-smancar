@@ -1,15 +1,13 @@
-/* Konfigurasi TU SMANCAR.
+/* Konfigurasi TU SMANCAR — Mode Supabase (produksi).
  *
- * Bawaan kosong = Mode Demo (data contoh fiktif di localStorage).
+ * Terhubung ke project Supabase TU SMANCAR sekolah. Publishable key
+ * di bawah adalah kunci publik aplikasi web dan memang untuk ditanam
+ * di frontend; keamanan data dijaga Row Level Security di database.
  *
- * Untuk Mode Supabase, isi dua nilai di bawah dari project Supabase Anda:
- *   SUPABASE_URL      contoh: https://abcdefgh.supabase.co
- *   SUPABASE_ANON_KEY kunci anon/publishable (bukan service_role/secret)
- *
- * Jangan pernah menulis service_role key atau secret apa pun di file ini,
+ * Jangan pernah menulis secret key / service_role key di file ini,
  * karena file ini terkirim ke browser setiap pengguna.
  */
 window.TU_CONFIG = {
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: ''
+  SUPABASE_URL: 'https://rcwizouwvtgnnzdmveps.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_dpQFyX8BLTJopN1IcK2Gdg_uDeqos1K'
 };
