@@ -621,19 +621,61 @@
     return AUTOSAVE_PREFIX + Store.mode + ':' + (Store.user ? Store.user.id : '-')
       + ':' + (letterId || 'baru');
   }
+  function wizardHasMeaningfulInput(letter, step) {
+    if (!letter) return false;
+    if (letter._isNew === false || letter.number_full || step > 1) return true;
+    if (letter.unit_slug !== 'sekolah'
+      || letter.template_slug !== 'permohonan-peminjaman'
+      || String(letter.classification_code || '') !== '005') return true;
+    const textFields = [letter.activity_code, letter.recipient_name, letter.subject];
+    if (textFields.some((v) => String(v || '').trim())) return true;
+    if (letter.applicant_role && letter.applicant_role !== 'Panitia Kegiatan') return true;
+    if (letter.location && letter.location !== 'SMA Negeri 1 Bancar') return true;
+    const form = letter.form_data || {};
+    const hasFormValue = Object.entries(form).some(([key, value]) => {
+      if (key === 'sifat') return false;
+      return Array.isArray(value)
+        ? value.some((v) => String(v || '').trim())
+        : String(value || '').trim();
+    });
+    if (hasFormValue) return true;
+    return (letter.participants || []).some((participant) => participant
+      && [participant.full_name, participant.class_or_position, participant.organization_role]
+        .some((v) => String(v || '').trim()));
+  }
+  function updateWizardAutosaveChrome() {
+    const note = $('#autosave-note');
+    if (note) {
+      note.textContent = autosaveNoteText();
+      note.hidden = !ui.wizard || !ui.wizard.savedAt;
+    }
+    const newBtn = $('[data-action="wizard-new"]');
+    if (newBtn) newBtn.hidden = !ui.wizard || !ui.wizard.touched;
+  }
+  function markWizardTouched() {
+    if (!ui.wizard) return;
+    ui.wizard.touched = true;
+    updateWizardAutosaveChrome();
+  }
   function saveWizardAutosave() {
     if (!ui.wizard || !Store.user) return;
+    if (!ui.wizard.touched) {
+      ui.wizard.savedAt = null;
+      try { localStorage.removeItem(autosaveKey(ui.wizard.letter._isNew ? null : ui.wizard.letter.id)); }
+      catch (e) { /* abaikan */ }
+      updateWizardAutosaveChrome();
+      return;
+    }
     try {
       readWizardForm();
       const letter = ui.wizard.letter;
       const key = autosaveKey(letter._isNew ? null : letter.id);
       const savedAt = new Date().toISOString();
       localStorage.setItem(key, JSON.stringify({
-        step: ui.wizard.step, letter, savedAt
+        step: ui.wizard.step, letter, savedAt, touched: true
       }));
       ui.wizard.savedAt = savedAt;
-      const note = $('#autosave-note');
-      if (note) note.textContent = autosaveNoteText();
+      updateWizardAutosaveChrome();
     } catch (e) { /* penyimpanan penuh: abaikan, draft resmi tetap bisa disimpan */ }
   }
   function loadWizardAutosave(letterId) {
@@ -642,6 +684,14 @@
       if (!raw) return null;
       const data = JSON.parse(raw);
       if (!data || !data.letter) return null;
+      // Bersihkan simpanan lama yang hanya berisi wizard bawaan kosong.
+      // Keadaan itu dulu ikut tersimpan sesudah dikosongkan, sehingga
+      // terlihat seperti draft lama dan tombol kosongkan muncul lagi.
+      if (!letterId && data.touched !== true
+        && !wizardHasMeaningfulInput(data.letter, data.step || 1)) {
+        localStorage.removeItem(autosaveKey(letterId));
+        return null;
+      }
       return data;
     } catch (e) { return null; }
   }
@@ -652,9 +702,7 @@
     } catch (e) { /* abaikan */ }
   }
   function autosaveNoteText() {
-    if (!ui.wizard || !ui.wizard.savedAt) {
-      return 'Isian tersimpan otomatis di perangkat ini.';
-    }
+    if (!ui.wizard || !ui.wizard.savedAt) return '';
     const d = new Date(ui.wizard.savedAt);
     const pad = (n) => String(n).padStart(2, '0');
     return 'Tersimpan otomatis pukul ' + pad(d.getHours()) + ':' + pad(d.getMinutes())
@@ -675,7 +723,7 @@
     if (!existing && !templateSlug) {
       const saved = loadWizardAutosave(null);
       if (saved) {
-        ui.wizard = { step: saved.step || 1, letter: saved.letter, savedAt: saved.savedAt, restored: true };
+        ui.wizard = { step: saved.step || 1, letter: saved.letter, savedAt: saved.savedAt, restored: true, touched: true };
         ui.route = 'buat';
         location.hash = '#/buat';
         render();
@@ -687,7 +735,7 @@
     if (existing) {
       const saved = loadWizardAutosave(existing.id);
       if (saved && saved.letter && saved.letter.id === existing.id) {
-        ui.wizard = { step: saved.step || 1, letter: saved.letter, savedAt: saved.savedAt, restored: true };
+        ui.wizard = { step: saved.step || 1, letter: saved.letter, savedAt: saved.savedAt, restored: true, touched: true };
         ui.route = 'buat';
         location.hash = '#/buat';
         render();
@@ -709,11 +757,11 @@
         initTemplateFields(letter, t);
       }
     }
-    ui.wizard = { step: 1, letter };
+    ui.wizard = { step: 1, letter, touched: Boolean(existing || templateSlug), savedAt: null };
     ui.route = 'buat';
     location.hash = '#/buat';
     render();
-    saveWizardAutosave();
+    if (ui.wizard.touched) saveWizardAutosave();
   }
   function wizardTemplate() {
     return Store.templateBySlug(ui.wizard.letter.template_slug) || {};
@@ -927,8 +975,10 @@
       + '<p class="muted" style="margin:2px 0 0">Unit ' + esc((Store.unitBySlug(l.unit_slug) || {}).name || '')
       + ' · ' + esc(t.name || '') + (l.number_full ? ' · Nomor ' + esc(l.number_full) : '') + '</p></div>'
       + '<div class="spacer"></div>'
-      + '<button class="btn btn-outline btn-sm" data-action="wizard-new">Mulai Surat Baru</button></div>'
-      + '<p class="autosave-note" id="autosave-note">' + esc(autosaveNoteText()) + '</p>'
+      + '<button class="btn btn-outline btn-sm" data-action="wizard-new"'
+      + (w.touched ? '' : ' hidden') + '>Mulai Surat Baru</button></div>'
+      + '<p class="autosave-note" id="autosave-note"' + (w.savedAt ? '' : ' hidden') + '>'
+      + esc(autosaveNoteText()) + '</p>'
       + '<div class="stepper">'
       + steps.map((s, i) => '<div class="step' + (w.step === i + 1 ? ' active' : w.step > i + 1 ? ' done' : '')
         + '"><span class="n">' + (i + 1) + '</span><br>' + s + '</div>').join('')
@@ -948,6 +998,7 @@
     let autosaveTimer = null;
     $$('input, textarea, select', root).forEach((input) => {
       const queue = () => {
+        markWizardTouched();
         clearTimeout(autosaveTimer);
         autosaveTimer = setTimeout(saveWizardAutosave, 350);
       };
@@ -962,12 +1013,12 @@
         'Ya, kosongkan isian', true);
       if (!ok) return;
       clearWizardAutosave(ui.wizard.letter);
-      ui.wizard = { step: 1, letter: blankLetter() };
+      ui.wizard = { step: 1, letter: blankLetter(), touched: false, savedAt: null };
       render();
-      saveWizardAutosave();
       toast('Isian dikosongkan. Silakan mulai surat baru.', 'info');
     });
     $$('[data-unit]', root).forEach((b) => b.addEventListener('click', () => {
+      markWizardTouched();
       readWizardForm();
       ui.wizard.letter.unit_slug = b.dataset.unit;
       const first = Store.state.templates.find((t) => t.units.includes(b.dataset.unit)
@@ -985,6 +1036,7 @@
       saveWizardAutosave();
     }));
     $$('[data-template]', root).forEach((b) => b.addEventListener('click', () => {
+      markWizardTouched();
       readWizardForm();
       const t = Store.templateBySlug(b.dataset.template);
       ui.wizard.letter.template_slug = t.slug;
@@ -996,6 +1048,7 @@
       saveWizardAutosave();
     }));
     $$('[data-add-list]', root).forEach((b) => b.addEventListener('click', () => {
+      markWizardTouched();
       readWizardForm();
       const key = b.dataset.addList;
       const cur = Array.isArray(ui.wizard.letter.form_data[key])
@@ -1008,6 +1061,7 @@
       if (inputs.length) inputs[inputs.length - 1].focus();
     }));
     $$('[data-remove-list]', root).forEach((b) => b.addEventListener('click', () => {
+      markWizardTouched();
       readWizardForm();
       const key = b.dataset.removeList;
       const rows = $$('.list-input[data-field="' + key + '"]', root);
@@ -1021,12 +1075,14 @@
     }));
     const addBtn = $('[data-action="add-participant"]', root);
     if (addBtn) addBtn.addEventListener('click', () => {
+      markWizardTouched();
       readWizardForm();
       ui.wizard.letter.participants.push({ full_name: '', class_or_position: '', organization_role: '' });
       render();
       saveWizardAutosave();
     });
     $$('[data-remove-participant]', root).forEach((b) => b.addEventListener('click', () => {
+      markWizardTouched();
       readWizardForm();
       const rows = $$('.participant-row', root);
       const idx = rows.indexOf(b.closest('.participant-row'));
@@ -1038,10 +1094,12 @@
       const action = b.dataset.wizard;
       try {
         if (action === 'back') {
+          markWizardTouched();
           readWizardForm(); ui.wizard.step--; render(); saveWizardAutosave();
         } else if (action === 'next') {
           const errors = ui.wizard.step === 2 ? validateWizard(false) : [];
           if (errors.length) { toast(errors[0], true); return; }
+          markWizardTouched();
           readWizardForm();
           ui.wizard.step++;
           render();

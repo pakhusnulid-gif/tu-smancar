@@ -448,6 +448,7 @@ input[type="range"]{width:100%;min-height:44px;accent-color:var(--gold-dark)}
 @keyframes page-progress{0%{width:0;opacity:1}70%{width:82%;opacity:1}100%{width:100%;opacity:0}}
 .btn-danger-solid{background:var(--red);color:#fff}
 .modal-wide{max-width:760px}
+[hidden]{display:none!important}
 .autosave-note{color:var(--green);font-size:13px;font-weight:600;margin:0 0 4px}
 
 /* ---------- pengaturan CRUD & surat masuk ---------- */
