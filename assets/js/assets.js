@@ -153,14 +153,23 @@
   const EXPORT_CSS = [
     '*{box-sizing:border-box}',
     '.a4{background:#fff;color:#111;width:794px;margin:0;padding:60px 68px 60px 76px;',
-    'font-family:"Times New Roman",Times,serif;font-size:16px;line-height:1.45}',
+    'font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.4}',
     '.a4 p{margin:0 0 10px;text-align:justify}',
     '.kop{display:flex;gap:14px;align-items:center}',
-    '.kop-logo{width:74px;height:auto;flex:0 0 auto}',
-    '.kop-text{flex:1;text-align:center}',
-    '.kop-line{font-size:17px;line-height:1.25}',
+    '.kop-with-logo{display:grid;grid-template-columns:65px minmax(0,1fr) 65px;gap:10px}',
+    '.kop-logo{width:65px;height:auto;flex:0 0 auto}',
+    '.kop-spacer{width:65px}',
+    '.kop-text{flex:1;text-align:center;min-width:0}',
+    '.kop-line{font-size:19px;line-height:1.2}',
+    '.kop-line:nth-child(2){font-size:20px}',
     '.kop-strong{font-weight:bold;font-size:20px}',
-    '.kop-small{font-size:13px}',
+    '.kop-small{font-size:14px;line-height:1.3}',
+    '.letter-date-line{text-align:right;margin-bottom:8px}',
+    '.spd-meta{text-align:right;margin-bottom:10px;line-height:1.35}',
+    '.identity-table{border-collapse:collapse;margin:8px 0 12px;width:100%}',
+    '.identity-table td{padding:1px 8px 1px 0;vertical-align:top}',
+    '.identity-table td:first-child{width:34%}',
+    '.identity-table td:nth-child(2){width:14px}',
     '.kop-rule{border-bottom:3px double #111;margin:8px 0 16px}',
     '.letter-title{text-align:center;font-weight:bold;font-size:17px;text-decoration:underline;margin-top:6px}',
     '.a4 .letter-number{text-align:center;margin-bottom:16px;font-family:inherit;font-size:16px;color:#111}',
@@ -192,10 +201,11 @@
   async function logoDataUrl() {
     if (logoDataUrlCache) return logoDataUrlCache;
     try {
-      const res = await fetch('assets/logo.svg');
+      const res = await fetch('assets/logo-provinsi-jatim.svg');
       if (!res.ok) return null;
       const text = await res.text();
-      // logo.svg membungkus PNG resmi; ambil PNG-nya agar html2canvas
+      // logo-provinsi-jatim.svg membungkus PNG lambang provinsi dari
+      // template Admin TU; ambil PNG-nya agar html2canvas
       // dapat merendernya (SVG sebagai <img> sering dilewati html2canvas).
       const match = text.match(/data:image\/png;base64,[A-Za-z0-9+/=]+/);
       logoDataUrlCache = match ? match[0] : await blobToDataUrl(new Blob([text], { type: 'image/svg+xml' }));

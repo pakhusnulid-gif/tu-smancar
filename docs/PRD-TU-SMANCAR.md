@@ -105,7 +105,7 @@ Admin TU adalah Staff TU dengan hak pengaturan, termasuk jalur membuat dan menye
 Hak akses tambahan:
 
 - Mengelola akun Guru dan Staff TU dari menu **Pengguna** di aplikasi, cukup dari HP tanpa SQL Editor: pengguna baru mendaftar sendiri lewat **Daftar Akun Baru** di halaman masuk (nama, email, kata sandi, nomor HP/WA pilihan) dan otomatis berrole Guru/Panitia; Admin mengubah nama, nomor HP/WA, role (Guru/Panitia, Staff TU, Admin TU), dan aktif/nonaktif, dengan pencarian nama/nomor dan filter role. Perubahan role berlaku saat pengguna memuat ulang/login lagi. Role/status akun Admin sendiri dan Admin aktif terakhir tidak dapat diturunkan/dinonaktifkan dari menu ini. Pengguna nonaktif ditolak masuk dashboard dengan pesan hubungi Admin TU dan tombol keluar; fungsi database juga tidak mengakui role akun nonaktif.
-- Mengelola unit penerbit, kop, logo, dan penandatangan.
+- Mengelola unit penerbit, teks kop, logo kop Provinsi Jawa Timur khusus unit Sekolah, dan penandatangan. Menghapus unggahan logo kop mengembalikan lambang provinsi bawaan, bukan logo sekolah.
 - Mengelola kode klasifikasi dan pola penomoran.
 - Mengelola template surat dan field formulirnya.
 - Mengelola data penerima, guru, dan siswa.
@@ -118,9 +118,11 @@ Setiap unit penerbit mempunyai identitas administrasi sendiri.
 
 | Unit | Kop | Pola nomor contoh | Penandatangan |
 |---|---|---|---|
-| Sekolah | Pemerintah Provinsi Jawa Timur, Dinas Pendidikan, SMA Negeri 1 Bancar | Kode klasifikasi / nomor urut / kode sekolah / tahun | Kepala Sekolah |
+| Sekolah | Lambang Provinsi Jawa Timur di kiri kop; Pemerintah Provinsi Jawa Timur, Dinas Pendidikan, Sekolah Menengah Atas Negeri 1 Bancar, alamat, telepon/faksimile, pos-el/laman sesuai template terbaru Admin TU | Kode klasifikasi / nomor urut / kode sekolah / tahun | Kepala Sekolah |
 | DWP | Dharma Wanita Persatuan Dinas Pendidikan Provinsi Jawa Timur, Cabang Dinas Pendidikan Wilayah Bojonegoro–Tuban, SMA Negeri 1 Bancar | Nomor urut / DWP SMA Negeri 1 Bancar / tahun | Ketua DWP |
 | OSIS | Organisasi Siswa Intra Sekolah SMA Negeri 1 Bancar | Nomor urut / kode kegiatan / OSIS SMA Negeri 1 Bancar / bulan Romawi / tahun | Pembina OSIS dan Ketua OSIS |
+
+Logo SMA Negeri 1 Bancar tetap dipakai ikon aplikasi, sidebar, dan halaman masuk, tetapi tidak dipakai pada kop surat unit Sekolah. Arsip template terbaru 28 Desember 2026 hanya berisi unit Sekolah, jadi kop DWP/OSIS tidak diubah berdasarkan arsip tersebut.
 
 Catatan penting: pola di atas adalah pola yang terlihat dari contoh surat. Admin TU harus dapat menyesuaikan pola tanpa mengubah kode aplikasi, misalnya mengganti kode sekolah, menambah bulan Romawi, atau mengubah urutan segmen nomor.
 
@@ -194,9 +196,15 @@ Template awal diambil dari contoh surat yang benar-benar dipakai client.
 | 7 | Surat Rekomendasi Lomba/Kegiatan | Sekolah | Daftar siswa, kelas, kegiatan/lomba |
 | 8 | Surat Pernyataan Anggota DWP | DWP | Lampiran daftar anggota/peserta dan jabatan organisasi |
 | 9 | Ucapan Terima Kasih | Sekolah | Penerima, kegiatan yang telah berlangsung |
-| 10 | Permohonan Pemateri/Narasumber | OSIS/Sekolah | Pemateri, kegiatan, waktu, tempat, lampiran jadwal |
+| 10 | Permohonan Pemateri/Narasumber | OSIS/Sekolah | Kode Sekolah 400.3.10.8; meta pemberitahuan Admin TU, tujuan kegiatan, materi, waktu, tempat, lampiran teks bebas, tempat penerima bebas |
 | 11 | Surat Umum Terstruktur | Semua unit | Perihal, penerima, isi pembuka, isi utama, penutup |
-| 12 | Pemberitahuan Kegiatan Internal | Sekolah | Kode 400.3.8; penerima Dewan Guru dan Staf TAS, hari/tanggal, waktu, tempat, acara, keterangan ketentuan pakaian/kehadiran (dari contoh TU 2026: rapat dinas, upacara hari besar, purna siswa, buka puasa bersama) |
+| 12 | Pemberitahuan Kegiatan Internal | Sekolah | Kode terbaru 400.3.10.8; tanggal kanan atas, Nomor/Lampiran/Perihal tanpa Sifat, penerima Bapak/Ibu Guru dan Staf TAS, dasar pemberitahuan pilihan, hari/tanggal, waktu, tempat, acara, keterangan. Kode lama 400.3.8 dipertahankan untuk riwayat |
+| 13 | Surat Pernyataan Lolos Butuh/Kesediaan Menerima PNS | Sekolah | Kode 400.3.10.1; identitas penandatangan dan pegawai, alasan menerima mutasi |
+| 14 | Surat Pernyataan Lolos Butuh Melepas PNS | Sekolah | Kode 400.3.10.1; dasar kesediaan menerima, identitas pegawai, sekolah tujuan, alasan |
+| 15 | Surat Keterangan Penelitian | Sekolah | Identitas penandatangan dan peneliti, universitas/prodi/NIM, waktu dan judul penelitian |
+| 16 | Surat Pernyataan Kesediaan Menerima Siswa Pindah | Sekolah | Kode 400.3.12.1; identitas siswa, asal sekolah, alamat, alasan pindah |
+| 17 | Surat Perjalanan Dinas (SPD) | Sekolah | Kode 400.3.10; meta Lembar ke/Kode Nomor/Nomor, tabel perjalanan 1–10, pengesahan dan catatan |
+| 18 | Laporan Perjalanan Dinas | Sekolah | Kode rujukan SPT 000.1.2.3; dasar SPT, maksud, waktu, petugas, tujuan, arahan, saran, lain-lain, penanggung jawab petugas |
 
 ### Prinsip formulir template
 
@@ -207,7 +215,7 @@ Template awal diambil dari contoh surat yang benar-benar dipakai client.
 - Lampiran yang disebut dalam isi surat wajib mempunyai isi.
 - Pratinjau A4 berubah langsung mengikuti isian.
 - Teks baku template hanya dapat diubah Admin TU.
-- Template adalah dokumen redaksi yang dapat di-CRUD Admin TU secara mandiri: nama, unit pemakai, kode dan sifat bawaan, label Perihal/Hal, sapaan pembuka, paragraf isi, tabel rincian kegiatan (hari/tanggal, waktu, tempat, acara, keterangan), penutup, mode lampiran (wajib/pilihan/tidak ada), aktif/nonaktif, dan duplikat.
+- Template adalah dokumen redaksi yang dapat di-CRUD Admin TU secara mandiri: nama, unit pemakai, kode dan sifat bawaan, label Perihal/Hal, gaya meta standar/pemberitahuan Admin TU/judul tengah/SPD, mode blok penandatangan, sapaan pembuka, paragraf isi, tabel rincian kegiatan (hari/tanggal, waktu, tempat, acara, keterangan), penutup, mode lampiran (wajib/pilihan/tidak ada), aktif/nonaktif, dan duplikat.
 - Penanda isian (`{penerima}`, `{perihal}`, `{nama_kegiatan}`, `{hari_tanggal}`, `{waktu}`, `{tempat}`, `{keterangan}`, `{nama_pengaju}`, `{peran_pengaju}`, dan penanda field khusus) disisipkan lewat tombol klik di editor; pratinjau A4 editor berubah langsung memakai data contoh; penanda tidak dikenal menghalangi simpan.
 - Field formulir khusus per template diatur Admin TU: label, nama penanda, jenis teks pendek/teks panjang/tanggal/pilihan/daftar bernomor, wajib/pilihan, contoh isian. Field Keterangan berjenis daftar bernomor, guru menambah baris satu-satu dan tampil bernomor di surat.
 - Saat surat diajukan, redaksi hasil jadi dibekukan sebagai snapshot di surat; mengubah template sesudahnya tidak mengubah surat lama. Draft mengikuti template terbaru; pengajuan ulang sesudah revisi memperbarui snapshot.
@@ -416,7 +424,7 @@ Entitas utama aplikasi:
 - Kop dan pola nomor per unit
 - Penguncian nomor saat pengajuan
 - Wizard buat surat dengan pratinjau A4
-- 12 template awal
+- 18 template termasuk enam template terbaru Admin TU
 - Workflow Draft → Diajukan → Perlu Revisi → Disetujui → Terbit → Diarsipkan
 - Inbox pemeriksaan Staff TU
 - Lonceng notifikasi di header dengan badge jumlah belum dibaca: Staff TU dan Admin TU menerima pemberitahuan pengajuan surat baru serta pengajuan ulang setelah revisi; guru menerima kabar suratnya diminta revisi, disetujui TU, menunggu tanda tangan, terbit, atau dibatalkan, lengkap dengan catatan TU bila ada. Klik notifikasi membuka Detail Surat terkait sekaligus menandainya terbaca, dan tersedia tombol Tandai semua dibaca. Notifikasi diturunkan dari riwayat status surat, tanpa tabel tambahan; status terbaca disimpan lokal per pengguna
@@ -510,7 +518,7 @@ Pertanyaan berikut tidak menghalangi pembuatan mockup, tetapi perlu dikunci sebe
 6. Apakah Kepala Sekolah perlu login untuk menyetujui surat, atau cukup tanda tangan basah?
 7. Apakah data guru dan siswa tersedia dalam Excel untuk diimpor?
 8. Surat masuk dan disposisi dibutuhkan pada versi pertama atau fase kedua?
-9. Apakah ada format kop resmi terbaru yang harus dipakai persis?
+9. Format kop resmi terbaru unit Sekolah sudah diterima 28 Desember 2026 dan memakai lambang Provinsi Jawa Timur; kop DWP/OSIS terbaru belum diberikan.
 10. Domain atau subdomain apa yang akan dipakai aplikasi?
 
 ## 17. Urutan Kerja Berikutnya
@@ -535,3 +543,12 @@ Berdasarkan uji live Admin TU, MVP dilengkapi:
 
 Database live memerlukan `supabase/04-pangkat-crud-surat-masuk.sql` (idempoten, berdiri sendiri).
 - Pratinjau surat A4 di HP tampil full selebar layar (diskalakan proporsional, tanpa terpotong kanan) dengan tombol Perbesar layar penuh berzoom Pas Layar/−/＋ dan Tutup; ekspor PDF/JPG/cetak tetap A4 penuh.
+
+
+## Pembaruan 28 Desember 2026 — Template Terbaru Admin TU
+
+Arsip `TEMPLATE_SURAT.rar` berisi sembilan DOCX unit Sekolah: pemberitahuan rapat dinas, upacara hari besar, IHT, permohonan pemateri IHT, lolos butuh menerima PNS, lolos butuh melepas PNS, keterangan penelitian, pernyataan menerima siswa pindah, serta SPD beserta laporan perjalanan dinas. Nama pribadi dan NIP contoh tidak dimasukkan ke seed/repo; field contoh memakai data fiktif.
+
+Kop Sekolah memakai lambang Provinsi Jawa Timur di kiri, teks Pemerintah Provinsi Jawa Timur, Dinas Pendidikan, Sekolah Menengah Atas Negeri 1 Bancar, alamat Jalan Desa Bancar-Ngampelrejo, Bancar, Tuban 62354, telepon (0356) 4161711, faksimile -, pos-el sman1.bancar@yahoo.co.id, dan laman https://sman1bancar.sch.id/. Susunan ini konsisten di wizard, Detail Surat, editor template, Perbesar HP, cetak, PDF, JPG, dan DOCX.
+
+SQL 07 dan gabungan 02–07 idempoten. Redaksi yang sudah diubah Admin tidak ditimpa, kecuali Pemberitahuan Kegiatan Internal dan Permohonan Pemateri yang masih persis bawaan lama. Surat lama snapshot redaksinya tidak berubah; kop surat lama yang dibuka/diekspor ulang mengikuti kop provinsi terbaru, sedangkan scan final lama tetap apa adanya.

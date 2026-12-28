@@ -44,8 +44,9 @@
       wa_number: '', stamp_path: null, stamp_width: 110,
       letterhead: {
         lines: ['PEMERINTAH PROVINSI JAWA TIMUR', 'DINAS PENDIDIKAN', 'SEKOLAH MENENGAH ATAS NEGERI 1 BANCAR'],
-        address: 'Jalan Desa Bancar-Ngampelrejo, Bancar, Tuban 62354',
-        contact: 'Telepon (0356) 4161711 · Pos-el: sman1.bancar@yahoo.co.id · Laman: https://sman1bancar.sch.id/'
+        address: 'Jalan Desa Bancar-Ngampelrejo, Bancar, Tuban 62354,',
+        contact: 'Telepon (0356) 4161711, Faksimile: -,\nPos-el: sman1.bancar@yahoo.co.id, Laman: https://sman1bancar.sch.id/',
+        logo: 'provinsi-jawa-timur'
       }
     },
     {
@@ -78,7 +79,12 @@
     { id: 'kode-005', unit_slug: 'sekolah', code: '005', label: 'Undangan dan permohonan kegiatan' },
     { id: 'kode-4003', unit_slug: 'sekolah', code: '400.3', label: 'Rekomendasi' },
     { id: 'kode-420', unit_slug: 'sekolah', code: '420', label: 'Keterangan' },
-    { id: 'kode-40038', unit_slug: 'sekolah', code: '400.3.8', label: 'Pemberitahuan kegiatan internal' }
+    { id: 'kode-40038', unit_slug: 'sekolah', code: '400.3.8', label: 'Pemberitahuan kegiatan internal' },
+    { id: 'kode-4003108', unit_slug: 'sekolah', code: '400.3.10.8', label: 'Pemberitahuan dan undangan kegiatan' },
+    { id: 'kode-4003101', unit_slug: 'sekolah', code: '400.3.10.1', label: 'Lolos butuh dan mutasi pegawai' },
+    { id: 'kode-4003121', unit_slug: 'sekolah', code: '400.3.12.1', label: 'Penerimaan siswa pindah' },
+    { id: 'kode-400310', unit_slug: 'sekolah', code: '400.3.10', label: 'Perjalanan dinas' },
+    { id: 'kode-000123', unit_slug: 'sekolah', code: '000.1.2.3', label: 'Surat perintah tugas' }
   ];
 
   const SIGNATORIES = [
@@ -176,21 +182,139 @@
     },
     {
       slug: 'permohonan-pemateri', name: 'Permohonan Pemateri/Narasumber',
-      units: ['osis', 'sekolah'], code: '005', sifat: 'penting', meta_label: 'Perihal',
+      units: ['osis', 'sekolah'], code: '400.3.10.8', sifat: 'biasa', meta_label: 'Perihal', meta_style: 'pemberitahuan',
       opening: 'Dengan hormat,', show_detail_table: true, participants_mode: 'pilihan',
-      description: 'Memohon kesediaan menjadi pemateri kegiatan.',
-      fields: [{ key: 'materi', label: 'Materi yang dimohonkan', type: 'textarea', required: true, placeholder: 'Contoh: kepemimpinan dan organisasi siswa' }],
-      body: 'Sehubungan dengan akan diselenggarakannya kegiatan {nama_kegiatan}, dengan ini kami mengajukan permohonan kepada Bapak/Ibu untuk menjadi narasumber/pemateri pada kegiatan tersebut.\n\nMateri yang kami mohonkan adalah: {materi}. Adapun kegiatan akan kami laksanakan pada waktu dan tempat sebagaimana tersebut di bawah ini.',
-      closing: 'Demikian surat ini kami sampaikan. Atas perhatian dan perkenan Bapak/Ibu, kami mengucapkan terima kasih.'
+      description: 'Memohon kesediaan menjadi pemateri/narasumber kegiatan, mengikuti format permohonan pemateri IHT Admin TU.',
+      fields: [{ key: 'tujuan_kegiatan', label: 'Tujuan/latar belakang kegiatan', type: 'textarea', required: true, placeholder: 'Contoh: peningkatan kompetensi tenaga pendidik' }, { key: 'materi', label: 'Materi yang dimohonkan', type: 'textarea', required: false, placeholder: 'Contoh: pembelajaran mendalam' }, { key: 'lampiran_teks', label: 'Lampiran pada meta surat', type: 'text', required: false, placeholder: 'Contoh: 1 (satu) lembar' }, { key: 'tempat_penerima', label: 'Tempat penerima', type: 'text', required: false, placeholder: 'Contoh: Tuban' }],
+      body: 'Dalam rangka {tujuan_kegiatan} pada SMA Negeri 1 Bancar Tuban, maka kami bermaksud mengadakan kegiatan {nama_kegiatan}. Sehubungan dengan hal tersebut dengan ini kami mengajukan permohonan kepada Bapak/Ibu untuk menjadi nara sumber/pemateri pada kegiatan tersebut.\n\nMateri yang kami mohonkan adalah: {materi}. Adapun kegiatan akan kami laksanakan pada waktu dan tempat sebagaimana tersebut di bawah ini.',
+      closing: 'Demikian, atas perhatian dan kesediaan Bapak/Ibu kami sampaikan terima kasih.'
     },
     {
       slug: 'pemberitahuan-kegiatan-internal', name: 'Pemberitahuan Kegiatan Internal',
-      units: ['sekolah'], code: '400.3.8', sifat: 'penting', meta_label: 'Hal',
-      opening: '', show_detail_table: true, participants_mode: 'tidak',
-      description: 'Memberitahukan rapat dinas, upacara hari besar, purna siswa, dan kegiatan internal kepada Dewan Guru dan Staf TAS.',
-      fields: [{ key: 'keterangan', label: 'Keterangan (ketentuan kehadiran/pakaian)', type: 'list', required: false, placeholder: 'Contoh: hadir tepat waktu' }],
-      body: 'Mengharap dengan hormat kehadiran Saudara (i) {penerima} SMA Negeri 1 Bancar pada:',
-      closing: 'Demikian atas kehadiran Saudara (i) disampaikan terima kasih.'
+      units: ['sekolah'], code: '400.3.10.8', sifat: 'biasa', meta_label: 'Perihal', meta_style: 'pemberitahuan',
+      opening: 'Dengan hormat,', show_detail_table: true, participants_mode: 'tidak',
+      description: 'Memberitahukan rapat dinas, upacara hari besar, IHT, dan kegiatan internal kepada Bapak/Ibu Guru dan Staf TAS, mengikuti template terbaru Admin TU.',
+      fields: [{ key: 'dasar_pemberitahuan', label: 'Dasar pemberitahuan (bila ada)', type: 'textarea', required: false, placeholder: 'Contoh: Menindaklanjuti nota dinas ... nomor ... tanggal ... perihal ..., dengan ini' }, { key: 'keterangan', label: 'Keterangan (ketentuan kehadiran/pakaian)', type: 'list', required: false, placeholder: 'Contoh: dimohon hadir tepat waktu' }, { key: 'lampiran_teks', label: 'Lampiran pada meta surat', type: 'text', required: false, placeholder: 'Contoh: - (-) lembar' }, { key: 'tempat_penerima', label: 'Tempat penerima', type: 'text', required: false, placeholder: 'Contoh: Bancar' }],
+      body: '{dasar_pemberitahuan} mengharap kehadiran {penerima} SMA Negeri 1 Bancar Tuban pada:',
+      closing: 'Demikian, atas perhatian dan kehadiran Bapak/Ibu disampaikan terima kasih.'
+    },
+
+    {
+      slug: 'lolos-butuh-menerima-pns', name: 'Surat Pernyataan Lolos Butuh/Kesediaan Menerima PNS',
+      units: ['sekolah'], code: '400.3.10.1', sifat: 'biasa', meta_label: 'Perihal', titled: true,
+      opening: '', show_detail_table: false, participants_mode: 'tidak',
+      description: 'Menyatakan kesediaan menerima mutasi Pegawai Negeri Sipil ke SMA Negeri 1 Bancar.',
+      fields: [
+        { key: 'pegawai_nama', label: 'Nama pegawai yang diterima', type: 'text', required: true, placeholder: 'Contoh: Nama Pegawai Contoh, S.Pd.' },
+        { key: 'pegawai_nip', label: 'NIP pegawai', type: 'text', required: true, placeholder: 'Contoh: 19xxxxxxxxxxxxxx' },
+        { key: 'pegawai_pangkat', label: 'Pangkat/golongan pegawai', type: 'text', required: true, placeholder: 'Contoh: Penata Muda Tingkat I, III/b' },
+        { key: 'pegawai_jabatan', label: 'Jabatan pegawai', type: 'text', required: true, placeholder: 'Contoh: Ahli Pertama - Guru Sejarah' },
+        { key: 'pegawai_unit', label: 'Unit kerja asal pegawai', type: 'text', required: true, placeholder: 'Contoh: SMA Negeri Contoh' },
+        { key: 'alasan_mutasi', label: 'Alasan menerima mutasi', type: 'textarea', required: true, placeholder: 'Contoh: 1. Terdapat kekurangan guru mata pelajaran ...' }
+      ],
+      body: 'Yang bertanda tangan di bawah ini:\nNama : {nama_penandatangan}\nNIP : {nip_penandatangan}\nPangkat/Gol. Ruang : {pangkat_penandatangan}\nJabatan : Kepala Sekolah\nUnit Kerja : SMA Negeri 1 Bancar Tuban\n\ndengan ini menyatakan tidak keberatan untuk menerima Pegawai Negeri Sipil yang tersebut di bawah ini:\nNama : {pegawai_nama}\nNIP : {pegawai_nip}\nPangkat/Gol. Ruang : {pegawai_pangkat}\nJabatan : {pegawai_jabatan}\nUnit Kerja : {pegawai_unit}\n\nUntuk mutasi ke SMA Negeri 1 Bancar Tuban dengan alasan:\n{alasan_mutasi}',
+      closing: 'Demikian surat pernyataan kami buat untuk dipergunakan sebagaimana mestinya.'
+    },
+    {
+      slug: 'lolos-butuh-melepas-pns', name: 'Surat Pernyataan Lolos Butuh Melepas PNS',
+      units: ['sekolah'], code: '400.3.10.1', sifat: 'biasa', meta_label: 'Perihal', titled: true,
+      opening: '', show_detail_table: false, participants_mode: 'tidak',
+      description: 'Menyatakan tidak keberatan melepas Pegawai Negeri Sipil untuk mutasi ke sekolah lain.',
+      fields: [
+        { key: 'dasar_lolos_butuh', label: 'Dasar surat kesediaan menerima', type: 'textarea', required: true, placeholder: 'Contoh: Surat Keterangan Lolos Butuh/Kesediaan Menerima dari SMA Negeri Contoh Nomor ... tanggal ...' },
+        { key: 'pegawai_nama', label: 'Nama pegawai yang dilepas', type: 'text', required: true, placeholder: 'Contoh: Nama Pegawai Contoh, S.Pd.' },
+        { key: 'pegawai_nip', label: 'NIP pegawai', type: 'text', required: true, placeholder: 'Contoh: 19xxxxxxxxxxxxxx' },
+        { key: 'pegawai_pangkat', label: 'Pangkat/golongan pegawai', type: 'text', required: true, placeholder: 'Contoh: Penata Muda Tingkat I, III/b' },
+        { key: 'pegawai_jabatan', label: 'Jabatan pegawai', type: 'text', required: true, placeholder: 'Contoh: Guru Ahli Pertama - Guru Biologi' },
+        { key: 'sekolah_tujuan', label: 'Sekolah/unit tujuan mutasi', type: 'text', required: true, placeholder: 'Contoh: SMA Negeri Contoh' },
+        { key: 'alasan_mutasi', label: 'Alasan mutasi', type: 'text', required: false, placeholder: 'Contoh: atas permintaan sendiri' }
+      ],
+      body: 'Berdasarkan {dasar_lolos_butuh} yang bertanda tangan di bawah ini:\nNama : {nama_penandatangan}\nNIP : {nip_penandatangan}\nPangkat/Gol. Ruang : {pangkat_penandatangan}\nJabatan : Kepala Sekolah\nUnit Kerja : SMA Negeri 1 Bancar, Kabupaten Tuban\n\nDengan ini menyatakan tidak keberatan untuk melepas Pegawai Negeri Sipil (PNS) yang tersebut di bawah ini:\nNama : {pegawai_nama}\nNIP : {pegawai_nip}\nPangkat/Gol. Ruang : {pegawai_pangkat}\nJabatan : {pegawai_jabatan}\nUnit Kerja : SMA Negeri 1 Bancar, Kabupaten Tuban\n\nUntuk mutasi penempatan ke {sekolah_tujuan} {alasan_mutasi}.',
+      closing: 'Demikian surat pernyataan kami buat untuk dipergunakan sebagaimana mestinya.'
+    },
+    {
+      slug: 'keterangan-penelitian', name: 'Surat Keterangan Penelitian',
+      units: ['sekolah'], code: '420', sifat: 'biasa', meta_label: 'Perihal', titled: true,
+      opening: '', show_detail_table: false, participants_mode: 'tidak',
+      description: 'Menerangkan mahasiswa telah melaksanakan penelitian di SMA Negeri 1 Bancar.',
+      fields: [
+        { key: 'peneliti_nama', label: 'Nama peneliti', type: 'text', required: true, placeholder: 'Contoh: Nama Mahasiswa Contoh' },
+        { key: 'peneliti_ttl', label: 'Tempat dan tanggal lahir peneliti', type: 'text', required: true, placeholder: 'Contoh: Tuban, 1 Januari 2000' },
+        { key: 'peneliti_jk', label: 'Jenis kelamin peneliti', type: 'select', required: true, placeholder: 'Pilih jenis kelamin', options: ['Laki-laki', 'Perempuan'] },
+        { key: 'peneliti_universitas', label: 'Nama universitas', type: 'text', required: true, placeholder: 'Contoh: Universitas Contoh' },
+        { key: 'peneliti_prodi', label: 'Fakultas/program studi', type: 'text', required: true, placeholder: 'Contoh: S1 - Pendidikan' },
+        { key: 'peneliti_nim', label: 'NIM/angkatan', type: 'text', required: true, placeholder: 'Contoh: 20xxxxxxxx' },
+        { key: 'peneliti_alamat', label: 'Alamat peneliti', type: 'textarea', required: true, placeholder: 'Contoh: Desa Contoh, Kecamatan Bancar, Kabupaten Tuban' },
+        { key: 'judul_penelitian', label: 'Judul penelitian', type: 'textarea', required: true, placeholder: 'Contoh: Judul penelitian contoh' },
+        { key: 'waktu_penelitian', label: 'Waktu pelaksanaan penelitian', type: 'text', required: true, placeholder: 'Contoh: 22 Mei 2026 s.d. 22 Juni 2026' }
+      ],
+      body: 'Yang bertanda tangan di bawah ini:\nNama : {nama_penandatangan}\nNIP : {nip_penandatangan}\nPangkat, Gol./Ruang : {pangkat_penandatangan}\nJabatan : Kepala Sekolah\nUnit Kerja : SMA Negeri 1 Bancar Tuban\n\nMenerangkan dengan sesungguhnya bahwa:\nNama : {peneliti_nama}\nTempat dan Tanggal Lahir : {peneliti_ttl}\nJenis Kelamin : {peneliti_jk}\nNama Universitas : {peneliti_universitas}\nFakultas/Prodi : {peneliti_prodi}\nNIM/Angkatan : {peneliti_nim}\nAlamat : {peneliti_alamat}\n\nbahwa yang bersangkutan tersebut di atas benar-benar telah melaksanakan penelitian di SMA Negeri 1 Bancar terhitung mulai tanggal {waktu_penelitian} dengan mengambil judul “{judul_penelitian}”.',
+      closing: 'Demikian surat keterangan ini dibuat dengan penuh tanggung jawab dengan mengingat sumpah jabatan dan untuk digunakan sebagaimana mestinya.'
+    },
+    {
+      slug: 'pernyataan-menerima-siswa-pindah', name: 'Surat Pernyataan Kesediaan Menerima Siswa Pindah',
+      units: ['sekolah'], code: '400.3.12.1', sifat: 'biasa', meta_label: 'Perihal', titled: true,
+      opening: '', show_detail_table: false, participants_mode: 'tidak',
+      description: 'Menyatakan kesediaan menerima kepindahan siswa ke SMA Negeri 1 Bancar.',
+      fields: [
+        { key: 'siswa_nama', label: 'Nama siswa', type: 'text', required: true, placeholder: 'Contoh: Nama Siswa Contoh' },
+        { key: 'siswa_ttl', label: 'Tempat/tanggal lahir siswa', type: 'text', required: true, placeholder: 'Contoh: Tuban, 1 Januari 2010' },
+        { key: 'siswa_kelas', label: 'Kelas', type: 'text', required: true, placeholder: 'Contoh: X' },
+        { key: 'siswa_jk', label: 'Jenis kelamin siswa', type: 'select', required: true, placeholder: 'Pilih jenis kelamin', options: ['Laki-laki', 'Perempuan'] },
+        { key: 'siswa_asal_sekolah', label: 'Asal sekolah', type: 'text', required: true, placeholder: 'Contoh: SMA Negeri Contoh' },
+        { key: 'siswa_alamat', label: 'Alamat rumah siswa', type: 'textarea', required: true, placeholder: 'Contoh: Desa Contoh, Kecamatan Bancar, Kabupaten Tuban' },
+        { key: 'alasan_pindah', label: 'Alasan pindah/mutasi', type: 'textarea', required: true, placeholder: 'Contoh: - Permintaan orang tua\n- Lebih dekat dengan sekolah' }
+      ],
+      body: 'Yang bertanda tangan di bawah ini:\nNama : {nama_penandatangan}\nNIP : {nip_penandatangan}\nPangkat/Gol. Ruang : {pangkat_penandatangan}\nJabatan : Kepala Sekolah\nUnit Kerja : SMA Negeri 1 Bancar Tuban\n\ndengan ini menyatakan tidak keberatan menerima kepindahan dari:\nNama Siswa : {siswa_nama}\nTempat/Tanggal Lahir : {siswa_ttl}\nKelas : {siswa_kelas}\nJenis Kelamin : {siswa_jk}\nAsal Sekolah : {siswa_asal_sekolah}\nAlamat Rumah : {siswa_alamat}\nAlasan Pindah/Mutasi : {alasan_pindah}\n\nsebagai siswa di SMA Negeri 1 Bancar Tuban karena masih ada tempat.',
+      closing: 'Demikian surat pernyataan ini kami buat dengan sebenar-benarnya untuk dapat dipergunakan sebagaimana mestinya.'
+    },
+    {
+      slug: 'surat-perjalanan-dinas', name: 'Surat Perjalanan Dinas (SPD)',
+      units: ['sekolah'], code: '400.3.10', sifat: 'biasa', meta_label: 'Perihal', titled: true, meta_style: 'spd',
+      opening: '', show_detail_table: false, participants_mode: 'tidak',
+      description: 'Formulir Surat Perjalanan Dinas beserta pengesahan berangkat/tiba dan catatan perjalanan.',
+      fields: [
+        { key: 'lembar_ke', label: 'Lembar ke', type: 'text', required: false, placeholder: 'Contoh: 1' },
+        { key: 'kuasa_pengguna_anggaran', label: 'Kuasa Pengguna Anggaran', type: 'text', required: true, placeholder: 'Contoh: Nama Kepala Sekolah Contoh' },
+        { key: 'pegawai_nama_nip', label: 'Nama/NIP pegawai yang melaksanakan perjalanan dinas', type: 'text', required: true, placeholder: 'Contoh: Nama Pegawai Contoh / 19xxxxxxxxxxxxxx' },
+        { key: 'pegawai_pangkat', label: 'Pangkat dan golongan pegawai', type: 'text', required: false, placeholder: 'Contoh: Penata Muda, III/a' },
+        { key: 'pegawai_jabatan_instansi', label: 'Jabatan/instansi pegawai', type: 'text', required: true, placeholder: 'Contoh: Operator Layanan Operasional/SMAN 1 Bancar' },
+        { key: 'tingkat_biaya', label: 'Tingkat biaya perjalanan dinas', type: 'text', required: false, placeholder: 'Contoh: -' },
+        { key: 'maksud_perjalanan', label: 'Maksud perjalanan dinas', type: 'textarea', required: true, placeholder: 'Contoh: melaksanakan tugas dalam rangka ...' },
+        { key: 'alat_angkutan', label: 'Alat angkutan yang dipergunakan', type: 'text', required: true, placeholder: 'Contoh: Kendaraan sepeda motor' },
+        { key: 'tempat_berangkat', label: 'Tempat berangkat', type: 'text', required: true, placeholder: 'Contoh: SMA Negeri 1 Bancar - Kab. Tuban' },
+        { key: 'tempat_tujuan', label: 'Tempat tujuan', type: 'text', required: true, placeholder: 'Contoh: Kantor Cabang Dinas Pendidikan Wilayah Bojonegoro di Tuban' },
+        { key: 'lama_perjalanan', label: 'Lamanya perjalanan dinas', type: 'text', required: true, placeholder: 'Contoh: 1 hari' },
+        { key: 'tanggal_berangkat', label: 'Tanggal berangkat', type: 'date', required: true, placeholder: '' },
+        { key: 'tanggal_kembali', label: 'Tanggal harus kembali/tiba', type: 'date', required: true, placeholder: '' },
+        { key: 'pengikut', label: 'Pengikut (nama, tanggal lahir, keterangan)', type: 'textarea', required: false, placeholder: 'Contoh: tidak ada' },
+        { key: 'pembebanan_instansi', label: 'Pembebanan anggaran: instansi', type: 'text', required: false, placeholder: 'Contoh: SMA Negeri 1 Bancar' },
+        { key: 'pembebanan_akun', label: 'Pembebanan anggaran: akun/kode rekening', type: 'text', required: false, placeholder: 'Contoh: Kode rekening ...' },
+        { key: 'keterangan_lain', label: 'Keterangan lain-lain/dasar tugas', type: 'textarea', required: false, placeholder: 'Contoh: Dasar: tugas pokok sebagai ...' },
+        { key: 'pengesahan_perjalanan', label: 'Pengesahan berangkat/tiba dan catatan perjalanan', type: 'textarea', required: false, placeholder: 'Contoh: I. Berangkat dari ... ke ... pada tanggal ...' }
+      ],
+      body: '1. Kuasa Pengguna Anggaran : {kuasa_pengguna_anggaran}\n2. Nama/NIP Pegawai yang melaksanakan Perjalanan Dinas : {pegawai_nama_nip}\n3. Pangkat dan Golongan : {pegawai_pangkat}\nJabatan/Instansi : {pegawai_jabatan_instansi}\nTingkat Biaya Perjalanan Dinas : {tingkat_biaya}\n4. Maksud Perjalanan Dinas : {maksud_perjalanan}\n5. Alat Angkutan yang dipergunakan : {alat_angkutan}\n6. Tempat berangkat : {tempat_berangkat}\nTempat tujuan : {tempat_tujuan}\n7. Lamanya Perjalanan Dinas : {lama_perjalanan}\nTanggal Berangkat : {tanggal_berangkat}\nTanggal Harus Kembali/Tiba di Tempat : {tanggal_kembali}\n8. Pengikut : {pengikut}\n9. Pembebanan Anggaran\nInstansi : {pembebanan_instansi}\nAkun : {pembebanan_akun}\n10. Keterangan lain-lain : {keterangan_lain}\n\nDikeluarkan di : Bancar\nTanggal : {tanggal_surat}\nKuasa Pengguna Anggaran : {kuasa_pengguna_anggaran}\n\nPengesahan berangkat/tiba:\n{pengesahan_perjalanan}\n\nCatatan lain-lain dan perhatian: Pengguna Anggaran/Kuasa Pengguna Anggaran/Pejabat Pembuat Komitmen yang menerbitkan Surat Perjalanan Dinas (SPD), pegawai yang melakukan perjalanan dinas, para pejabat yang mengesahkan tanggal berangkat/tiba, serta bendahara pengeluaran bertanggung jawab berdasarkan peraturan-peraturan Keuangan Negara, apabila Negara menderita rugi akibat kesalahan, kelalaian, dan kealpaannya.',
+      closing: ''
+    },
+    {
+      slug: 'laporan-perjalanan-dinas', name: 'Laporan Perjalanan Dinas',
+      units: ['sekolah'], code: '000.1.2.3', sifat: 'biasa', meta_label: 'Perihal', titled: true, signatory_mode: 'none',
+      opening: '', show_detail_table: false, participants_mode: 'tidak',
+      description: 'Laporan hasil perjalanan dinas berdasarkan Surat Perintah Tugas Kepala SMA Negeri 1 Bancar.',
+      fields: [
+        { key: 'nomor_spt', label: 'Nomor Surat Perintah Tugas', type: 'text', required: true, placeholder: 'Contoh: 000.1.2.3/.../101.6.22.6/2026' },
+        { key: 'maksud_tujuan', label: 'Maksud dan tujuan', type: 'textarea', required: true, placeholder: 'Contoh: melaksanakan tugas dalam rangka ...' },
+        { key: 'waktu_perjalanan', label: 'Waktu perjalanan', type: 'text', required: true, placeholder: 'Contoh: 1 (satu) hari, Kamis, 3 Desember 2026' },
+        { key: 'nama_petugas', label: 'Nama petugas', type: 'text', required: true, placeholder: 'Contoh: Nama Petugas Contoh' },
+        { key: 'nip_petugas', label: 'NIP petugas', type: 'text', required: false, placeholder: 'Contoh: 19xxxxxxxxxxxxxx' },
+        { key: 'daerah_tujuan', label: 'Daerah tujuan/pertemuan', type: 'text', required: true, placeholder: 'Contoh: Dinas Pendidikan Provinsi Jawa Timur' },
+        { key: 'petunjuk_arahan', label: 'Petunjuk/arahan yang diberikan', type: 'textarea', required: false, placeholder: 'Contoh: -' },
+        { key: 'tujuan_laporan', label: 'Tujuan', type: 'textarea', required: true, placeholder: 'Contoh: mengikuti kegiatan ...' },
+        { key: 'saran_tindakan', label: 'Saran/tindakan', type: 'textarea', required: false, placeholder: 'Contoh: -' },
+        { key: 'lain_lain', label: 'Lain-lain', type: 'textarea', required: false, placeholder: 'Contoh: -' }
+      ],
+      body: 'DASAR : Surat Perintah Tugas Kepala SMA Negeri 1 Bancar\nNomor : {nomor_spt}\nMAKSUD DAN TUJUAN : {maksud_tujuan}\nWAKTU PERJALANAN : {waktu_perjalanan}\nNAMA PETUGAS : {nama_petugas}\nDAERAH TUJUAN/PERTEMUAN : {daerah_tujuan}\nPETUNJUK/ARAHAN YANG DIBERIKAN : {petunjuk_arahan}\nTUJUAN : {tujuan_laporan}\nSARAN/TINDAKAN : {saran_tindakan}\nLAIN-LAIN : {lain_lain}\n\nBancar, {tanggal_surat}\nYang Bertanggungjawab,\n\n\n{nama_petugas}\nNIP. {nip_petugas}',
+      closing: ''
     },
     {
       slug: 'surat-umum', name: 'Surat Umum Terstruktur',

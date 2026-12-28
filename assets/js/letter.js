@@ -54,7 +54,11 @@
     { key: 'peran_pengaju', label: 'Peran pengaju' },
     { key: 'tanggal_surat', label: 'Tanggal surat' },
     { key: 'nomor_surat', label: 'Nomor surat' },
-    { key: 'unit', label: 'Unit penerbit' }
+    { key: 'unit', label: 'Unit penerbit' },
+    { key: 'nama_penandatangan', label: 'Nama penandatangan utama' },
+    { key: 'nip_penandatangan', label: 'NIP penandatangan utama' },
+    { key: 'pangkat_penandatangan', label: 'Pangkat/golongan penandatangan utama' },
+    { key: 'jabatan_penandatangan', label: 'Jabatan penandatangan utama' }
   ];
 
   function keteranganList(letter) {
@@ -84,6 +88,8 @@
   function placeholderValues(letter, template, store) {
     const f = letter.form_data || {};
     const unit = store && store.unitBySlug ? store.unitBySlug(letter.unit_slug) : null;
+    const signatory = store && store.signatoriesOf
+      ? (store.signatoriesOf(letter.unit_slug) || [])[0] : null;
     const values = {
       penerima: letter.recipient_name || '',
       perihal: letter.subject || '',
@@ -100,7 +106,11 @@
       peran_pengaju: letter.applicant_role || '',
       tanggal_surat: fmtDateShort(letter.letter_date),
       nomor_surat: letter.number_full || '',
-      unit: unit ? unit.name : (letter.unit_slug || '')
+      unit: unit ? unit.name : (letter.unit_slug || ''),
+      nama_penandatangan: signatory ? (signatory.person_name || '') : '',
+      nip_penandatangan: signatory ? cleanNip(signatory.nip) : '',
+      pangkat_penandatangan: signatory ? rankOf(signatory) : '',
+      jabatan_penandatangan: signatory ? (signatory.position_label || '') : ''
     };
     ((template && template.fields) || []).forEach((field) => {
       values[field.key] = fieldValueText(letter, field);
@@ -143,10 +153,13 @@
     const values = placeholderValues(letter, template, store);
     return {
       opening: fillPlaceholders(template.opening || '', values).trim(),
-      paras: splitParagraphs(template.body).map((p) => fillPlaceholders(p, values)),
+      paras: splitParagraphs(template.body).map((p) => fillPlaceholders(p, values).trim()
+        .replace(/^([a-z])/, (m) => m.toUpperCase())),
       closing: fillPlaceholders(template.closing || '', values).trim() || null,
       show_detail_table: template.show_detail_table !== false,
       meta_label: template.meta_label || 'Perihal',
+      meta_style: template.meta_style || (template.titled ? 'judul' : 'standar'),
+      signatory_mode: template.signatory_mode || 'unit',
       titled: !!template.titled,
       template_name: template.name || '',
       sifat: (letter.form_data && letter.form_data.sifat) || template.sifat || 'penting',
@@ -192,7 +205,9 @@
       ],
       closing: 'Demikian surat ini kami sampaikan. Atas perhatian dan perkenan Bapak/Ibu, kami mengucapkan terima kasih.',
       show_detail_table: true,
-      meta_label: letter.template_slug === 'pemberitahuan-kegiatan-internal' ? 'Hal' : 'Perihal',
+      meta_label: 'Perihal',
+      meta_style: (template && template.meta_style) || 'standar',
+      signatory_mode: (template && template.signatory_mode) || 'unit',
       titled: !!(template && template.titled),
       template_name: (template && template.name) || '',
       sifat: f.sifat || 'penting',
@@ -214,36 +229,82 @@
     return legacyBody(letter, tpl);
   }
 
+  function multilineHTML(text) {
+    return esc(text || '').split('\n').join('<br>');
+  }
+
+  /* Paragraf identitas berbentuk "Label : nilai" beberapa baris
+   * dirender sebagai tabel rapi seperti template Admin TU. Paragraf
+   * lain tetap paragraf biasa dengan baris baru dipertahankan. */
+  function paragraphHTML(text) {
+    const lines = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const identity = lines.length > 1 && lines.every((line) => /^[^:]{2,70}\s:\s?.*/.test(line));
+    if (identity) {
+      return '<table class="identity-table"><tbody>' + lines.map((line) => {
+        const at = line.indexOf(':');
+        return '<tr><td>' + esc(line.slice(0, at).trim()) + '</td><td>:</td><td>'
+          + esc(line.slice(at + 1).trim()) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    }
+    return '<p>' + multilineHTML(text) + '</p>';
+  }
+
   function previewHTML(letter, store, opts) {
     const unit = store.unitBySlug(letter.unit_slug) || D.UNITS[0];
     const template = store.templateBySlug(letter.template_slug) || {};
     const signatories = store.signatoriesOf(letter.unit_slug);
     const lh = unit.letterhead || { lines: [], address: '', contact: '' };
     const body = bodyParagraphs(letter, template, store, opts && opts.forceTemplate);
-    const lampiran = letter.participants && letter.participants.length
-      ? '1 (satu) berkas' : '-';
+    const lampiran = (letter.form_data && letter.form_data.lampiran_teks)
+      || (letter.participants && letter.participants.length ? '1 (satu) berkas' : '-');
+    /* Kop unit Sekolah memakai lambang Provinsi Jawa Timur sesuai
+     * template terbaru Admin TU. Logo SMA Negeri 1 Bancar tetap
+     * dipakai ikon/sidebar/login aplikasi, bukan kop surat. Admin
+     * dapat mengganti gambar kop lewat Pengaturan Admin; bila gambar
+     * unggahan dihapus, bawaan provinsi ini kembali tampil. */
+    const customKopLogo = lh.logo_url || lh.logo_path || '';
     const kopLogo = letter.unit_slug === 'sekolah'
-      ? '<img class="kop-logo" src="assets/logo.svg" alt="Logo SMA Negeri 1 Bancar">' : '';
-    const head = '<div class="kop">' + kopLogo + '<div class="kop-text">'
+      ? '<img class="kop-logo" src="' + esc(customKopLogo || 'assets/logo-provinsi-jatim.svg')
+        + '" alt="Lambang Provinsi Jawa Timur">' : '';
+    const head = '<div class="kop' + (kopLogo ? ' kop-with-logo' : '') + '">' + kopLogo
+      + '<div class="kop-text">'
       + lh.lines.map((l, i) => '<div class="kop-line' + (i === lh.lines.length - 1 ? ' kop-strong' : '') + '">' + esc(l) + '</div>').join('')
-      + (lh.address ? '<div class="kop-small">' + esc(lh.address) + '</div>' : '')
-      + (lh.contact ? '<div class="kop-small">' + esc(lh.contact) + '</div>' : '')
-      + '</div></div><div class="kop-rule"></div>';
+      + (lh.address ? '<div class="kop-small">' + multilineHTML(lh.address) + '</div>' : '')
+      + (lh.contact ? '<div class="kop-small">' + multilineHTML(lh.contact) + '</div>' : '')
+      + '</div>' + (kopLogo ? '<div class="kop-spacer" aria-hidden="true"></div>' : '')
+      + '</div><div class="kop-rule"></div>';
 
+    const recipientPlace = (letter.form_data && letter.form_data.tempat_penerima) || 'tempat';
+    const recipientBlock = '<div class="letter-recipient">Yth.<br>'
+      + multilineHTML(letter.recipient_name || 'Bapak/Ibu Penerima')
+      + '<br>di<br><span class="indent">' + esc(recipientPlace) + '</span></div>';
     let meta;
-    if (body.titled) {
+    if (body.meta_style === 'spd') {
+      meta = '<div class="spd-meta">'
+        + '<div>Lembar ke: ' + esc((letter.form_data && letter.form_data.lembar_ke) || '1') + '</div>'
+        + '<div>Kode Nomor: ' + esc(letter.classification_code || '400.3.10') + '</div>'
+        + '<div>Nomor: ' + esc(letter.number_full || '— (terkunci saat diajukan)') + '</div></div>'
+        + '<div class="letter-title">' + esc((body.template_name || template.name || letter.subject).toUpperCase()) + '</div>';
+    } else if (body.titled || body.meta_style === 'judul') {
       meta = '<div class="letter-title">' + esc((body.template_name || template.name || letter.subject).toUpperCase()) + '</div>'
         + '<div class="letter-number">Nomor: ' + esc(letter.number_full || '— (terkunci saat diajukan)') + '</div>';
+    } else if (body.meta_style === 'pemberitahuan') {
+      /* Format undangan/pemberitahuan Admin TU: tanggal di kanan atas,
+       * lalu Nomor, Lampiran, Perihal tanpa baris Sifat. */
+      meta = '<div class="letter-date-line">Bancar, ' + esc(fmtDateShort(letter.letter_date)) + '</div>'
+        + '<table class="letter-meta"><tbody>'
+        + '<tr><td>Nomor</td><td>:</td><td>' + esc(letter.number_full || '— (terkunci saat diajukan)') + '</td></tr>'
+        + '<tr><td>Lampiran</td><td>:</td><td>' + esc(lampiran) + '</td></tr>'
+        + '<tr><td>' + esc(body.meta_label || 'Perihal') + '</td><td>:</td><td>' + esc(letter.subject || '-') + '</td></tr>'
+        + '</tbody></table>' + recipientBlock;
     } else {
       meta = '<table class="letter-meta"><tbody>'
         + '<tr><td>Nomor</td><td>:</td><td>' + esc(letter.number_full || '— (terkunci saat diajukan)') + '</td>'
         + '<td class="meta-date">Bancar, ' + esc(fmtDateShort(letter.letter_date)) + '</td></tr>'
         + '<tr><td>Sifat</td><td>:</td><td>' + esc(D.SIFAT[body.sifat] || body.sifat || 'Penting') + '</td><td></td></tr>'
-        + '<tr><td>Lampiran</td><td>:</td><td>' + lampiran + '</td><td></td></tr>'
+        + '<tr><td>Lampiran</td><td>:</td><td>' + esc(lampiran) + '</td><td></td></tr>'
         + '<tr><td>' + esc(body.meta_label || 'Perihal') + '</td><td>:</td><td><strong>' + esc(letter.subject || '-') + '</strong></td><td></td></tr>'
-        + '</tbody></table>'
-        + '<div class="letter-recipient">Yth. ' + esc(letter.recipient_name || 'Bapak/Ibu Penerima')
-        + '<br>di<br><span class="indent">tempat</span></div>';
+        + '</tbody></table>' + recipientBlock;
     }
 
     const ketItems = body.keterangan || keteranganList(letter);
@@ -276,7 +337,8 @@
     const signedStatuses = ['disetujui_tu', 'menunggu_tanda_tangan', 'terbit', 'terkirim', 'diarsipkan'];
     const signedOfficial = signedStatuses.includes(letter.status);
     const hasAssets = signatories.some((s) => s.signature_url) || unit.stamp_url;
-    const signBlock = '<div class="sign-row' + (signatories.length > 1 ? ' sign-two' : '') + '">'
+    const showSignBlock = body.signatory_mode !== 'none';
+    const signBlock = !showSignBlock ? '' : '<div class="sign-row' + (signatories.length > 1 ? ' sign-two' : '') + '">'
       + signatories.map((s, idx) => {
         const stamp = idx === 0 && unit.stamp_url
           ? '<img class="stamp-img" src="' + esc(unit.stamp_url) + '" alt="Stempel '
@@ -291,7 +353,7 @@
             + stamp + signature + '</div>'
           : '<div class="sign-space"></div>';
         return '<div class="sign-block">'
-          + (signatories.length === 1 ? '<div>Bancar, ' + esc(fmtDateShort(letter.letter_date)) + '</div>' : '')
+          + (signatories.length === 1 && body.meta_style !== 'pemberitahuan' ? '<div>Bancar, ' + esc(fmtDateShort(letter.letter_date)) + '</div>' : '')
           + '<div>' + esc(s.position_label) + ',</div>'
           + visual
           + '<div class="sign-name">' + esc(s.person_name || '(nama penandatangan)') + '</div>'
@@ -300,7 +362,7 @@
           + '</div>';
       }).join('')
       + '</div>'
-      + (hasAssets && !signedOfficial
+      + (showSignBlock && hasAssets && !signedOfficial
         ? '<div class="sign-preview-note">Pratinjau tanda tangan dan stempel — '
           + 'tampil resmi setelah surat disetujui Staff TU.</div>'
         : '');
@@ -319,7 +381,7 @@
 
     return '<article class="a4">' + head + meta
       + (body.opening ? '<p>' + esc(body.opening) + '</p>' : '')
-      + body.paras.map((p) => '<p>' + esc(p) + '</p>').join('')
+      + body.paras.map((p) => paragraphHTML(p)).join('')
       + eventTable
       + (body.closing ? '<p>' + esc(body.closing) + '</p>' : '')
       + signBlock + lampiranPage + '</article>';
@@ -334,17 +396,36 @@
     if (unit.letterhead.address) lines.push(unit.letterhead.address);
     if (unit.letterhead.contact) lines.push(unit.letterhead.contact);
     lines.push('');
-    if (body.titled) {
+    if (body.meta_style === 'spd') {
+      lines.push('Lembar ke: ' + ((letter.form_data && letter.form_data.lembar_ke) || '1'));
+      lines.push('Kode Nomor: ' + (letter.classification_code || '400.3.10'));
+      lines.push('Nomor: ' + (letter.number_full || '-'));
+      lines.push((body.template_name || template.name || letter.subject).toUpperCase());
+    } else if (body.titled || body.meta_style === 'judul') {
       lines.push((body.template_name || template.name || letter.subject).toUpperCase());
       lines.push('Nomor: ' + (letter.number_full || '-'));
+    } else if (body.meta_style === 'pemberitahuan') {
+      lines.push('Bancar, ' + fmtDateShort(letter.letter_date));
+      lines.push('Nomor    : ' + (letter.number_full || '-'));
+      lines.push('Lampiran : ' + ((letter.form_data && letter.form_data.lampiran_teks)
+        || (letter.participants.length ? '1 (satu) berkas' : '-')));
+      lines.push(((body.meta_label || 'Perihal') + '        ').slice(0, 9) + ': ' + letter.subject);
+      lines.push('');
+      lines.push('Yth.');
+      lines.push(letter.recipient_name);
+      lines.push('di');
+      lines.push('    ' + ((letter.form_data && letter.form_data.tempat_penerima) || 'tempat'));
     } else {
       lines.push('Nomor    : ' + (letter.number_full || '-'));
       lines.push('Sifat    : ' + (D.SIFAT[body.sifat] || body.sifat || 'Penting'));
-      lines.push('Lampiran : ' + (letter.participants.length ? '1 (satu) berkas' : '-'));
+      lines.push('Lampiran : ' + ((letter.form_data && letter.form_data.lampiran_teks)
+        || (letter.participants.length ? '1 (satu) berkas' : '-')));
       lines.push(((body.meta_label || 'Perihal') + '        ').slice(0, 9) + ': ' + letter.subject);
       lines.push('');
-      lines.push('Yth. ' + letter.recipient_name);
-      lines.push('di tempat');
+      lines.push('Yth.');
+      lines.push(letter.recipient_name);
+      lines.push('di');
+      lines.push('    ' + ((letter.form_data && letter.form_data.tempat_penerima) || 'tempat'));
     }
     lines.push('');
     if (body.opening) lines.push(body.opening, '');
@@ -371,7 +452,7 @@
       lines.push('');
     }
     if (body.closing) lines.push(body.closing, '');
-    store.signatoriesOf(letter.unit_slug).forEach((s) => {
+    if (body.signatory_mode !== 'none') store.signatoriesOf(letter.unit_slug).forEach((s) => {
       lines.push('Bancar, ' + fmtDateShort(letter.letter_date));
       lines.push(s.position_label + ',');
       lines.push('', '', '');
@@ -527,25 +608,110 @@
     return new Blob(chunks.concat(central, [new Uint8Array(end.buffer)]),
       { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   }
-  function docxBlob(letter, store, opts) {
-    const text = plainText(letter, store, opts);
-    const paras = text.split('\n').map((line) => {
-      const bold = /^[A-Z][A-Z ]{8,}$/.test(line.trim());
-      return '<w:p><w:pPr><w:spacing w:after="60"/></w:pPr><w:r>'
-        + (bold ? '<w:rPr><w:b/></w:rPr>' : '')
-        + '<w:t xml:space="preserve">' + esc(line) + '</w:t></w:r></w:p>';
-    }).join('');
+  function base64ToBytes(base64) {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+
+  async function kopLogoPngBytes(letter, store) {
+    if (!letter || letter.unit_slug !== 'sekolah') return null;
+    const unit = store.unitBySlug(letter.unit_slug) || {};
+    const custom = unit.letterhead && (unit.letterhead.logo_url || unit.letterhead.logo_path);
+    if (custom && custom.startsWith('data:image/png;base64,')) {
+      return base64ToBytes(custom.split(',')[1]);
+    }
+    try {
+      const res = await fetch('assets/logo-provinsi-jatim.svg');
+      if (!res.ok) return null;
+      const text = await res.text();
+      const match = text.match(/data:image\/png;base64,([A-Za-z0-9+/=]+)/);
+      return match ? base64ToBytes(match[1]) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function docxParagraph(line, opts) {
+    const o = opts || {};
+    const bold = o.bold || /^[A-Z][A-Z /()]{8,}$/.test(String(line).trim());
+    const size = o.size || 22; // half-points: 11 pt
+    return '<w:p><w:pPr>'
+      + (o.align ? '<w:jc w:val="' + o.align + '"/>' : '')
+      + '<w:spacing w:after="' + (o.after == null ? 60 : o.after) + '"/></w:pPr><w:r>'
+      + '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="' + size + '"/>'
+      + (bold ? '<w:b/>' : '') + '</w:rPr>'
+      + '<w:t xml:space="preserve">' + esc(line) + '</w:t></w:r></w:p>';
+  }
+
+  async function docxBlob(letter, store, opts) {
+    const unit = store.unitBySlug(letter.unit_slug) || D.UNITS[0];
+    const lh = unit.letterhead || { lines: [], address: '', contact: '' };
+    const logoBytes = await kopLogoPngBytes(letter, store);
+    const kopLines = [];
+    (lh.lines || []).forEach((line, i) => kopLines.push({
+      text: line, bold: i === lh.lines.length - 1, size: i === 0 ? 28 : 30
+    }));
+    if (lh.address) lh.address.split('\n').forEach((line) => kopLines.push({ text: line, size: 22 }));
+    if (lh.contact) lh.contact.split('\n').forEach((line) => kopLines.push({ text: line, size: 22 }));
+    const kopText = kopLines.map((line) => docxParagraph(line.text, {
+      align: 'center', bold: line.bold, size: line.size, after: 0
+    })).join('');
+    let kopXml;
+    if (logoBytes) {
+      const imageXml = '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="0"/></w:pPr><w:r><w:drawing>'
+        + '<wp:inline distT="0" distB="0" distL="0" distR="0">'
+        + '<wp:extent cx="620395" cy="985520"/><wp:effectExtent l="0" t="0" r="0" b="0"/>'
+        + '<wp:docPr id="1" name="Lambang Provinsi Jawa Timur"/>'
+        + '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+        + '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+        + '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+        + '<pic:nvPicPr><pic:cNvPr id="0" name="logo-provinsi-jatim.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+        + '<pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+        + '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="620395" cy="985520"/></a:xfrm>'
+        + '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+        + '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+      kopXml = '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>'
+        + '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/>'
+        + '<w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr>'
+        + '<w:tblGrid><w:gridCol w:w="1100"/><w:gridCol w:w="8000"/><w:gridCol w:w="1100"/></w:tblGrid>'
+        + '<w:tr><w:tc><w:tcPr><w:tcW w:w="1100" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'
+        + imageXml + '</w:tc>'
+        + '<w:tc><w:tcPr><w:tcW w:w="8000" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'
+        + kopText + '</w:tc>'
+        + '<w:tc><w:tcPr><w:tcW w:w="1100" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>';
+    } else {
+      kopXml = kopText;
+    }
+    kopXml += '<w:p><w:pPr><w:pBdr><w:bottom w:val="double" w:sz="12" w:space="1" w:color="111111"/></w:pBdr>'
+      + '<w:spacing w:after="180"/></w:pPr></w:p>';
+
+    const allLines = plainText(letter, store, opts).split('\n');
+    const kopLineCount = kopLines.length;
+    const bodyLines = allLines.slice(kopLineCount);
+    while (bodyLines.length && bodyLines[0] === '') bodyLines.shift();
+    const paras = bodyLines.map((line) => docxParagraph(line)).join('');
     const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-      + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
-      + paras
+      + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+      + 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+      + 'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>'
+      + kopXml + paras
       + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
-      + '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1417"/></w:sectPr>'
+      + '<w:pgMar w:top="850" w:right="1134" w:bottom="1134" w:left="1417"/></w:sectPr>'
       + '</w:body></w:document>';
-    return zipStored([
-      { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>' },
+    const files = [
+      { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>' },
       { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
       { name: 'word/document.xml', data: documentXml }
-    ]);
+    ];
+    if (logoBytes) {
+      files.push(
+        { name: 'word/_rels/document.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo-provinsi-jatim.png"/></Relationships>' },
+        { name: 'word/media/logo-provinsi-jatim.png', data: logoBytes }
+      );
+    }
+    return zipStored(files);
   }
 
   window.TU_LETTER = {

@@ -1659,6 +1659,7 @@
       body: 'Sehubungan dengan kegiatan {nama_kegiatan}, kami menyampaikan surat ini kepada {penerima}.',
       closing: 'Demikian surat ini kami sampaikan. Atas perhatian dan perkenan Bapak/Ibu, kami mengucapkan terima kasih.',
       show_detail_table: true, participants_mode: 'pilihan', titled: false,
+      meta_style: 'standar', signatory_mode: 'unit',
       is_active: true, sort_order: (Store.state.templates.length + 1),
       fields: []
     };
@@ -1695,12 +1696,16 @@
       else formData[f.key] = f.placeholder
         ? f.placeholder.replace(/^Contoh:\s*/i, '') : ('contoh ' + f.label.toLowerCase());
     });
+    if ('dasar_pemberitahuan' in formData) formData.dasar_pemberitahuan = '';
+    if ('lampiran_teks' in formData) formData.lampiran_teks = '- (-) lembar';
+    if ('tempat_penerima' in formData) formData.tempat_penerima = 'Bancar';
     return {
       id: 'contoh', unit_slug: (t.units || ['sekolah'])[0],
       template_slug: t.slug || 'template-baru', classification_code: t.code || '',
       created_by: Store.user.id, creator_name: Store.user.full_name,
       creator_phone: '', applicant_role: 'Panitia Kegiatan',
-      recipient_name: 'Dewan Guru dan Staf TAS',
+      recipient_name: t.slug === 'pemberitahuan-kegiatan-internal'
+        ? 'Bapak/Ibu Guru dan Staf TAS' : 'Dewan Guru dan Staf TAS',
       subject: t.name || 'Contoh Perihal',
       letter_date: now.toISOString().slice(0, 10),
       event_start: event.toISOString(),
@@ -1778,6 +1783,20 @@
       + ['Perihal', 'Hal'].map((v) => '<option value="' + v + '"'
         + (t.meta_label === v ? ' selected' : '') + '>' + v + '</option>').join('')
       + '</select></label>'
+      + '<label class="field"><span>Gaya meta surat</span><select class="input" id="tpl-meta-style">'
+      + [['standar', 'Standar (Nomor, Sifat, Lampiran, Perihal)'],
+        ['pemberitahuan', 'Pemberitahuan Admin TU (tanggal kanan atas, tanpa Sifat)'],
+        ['judul', 'Judul di tengah + nomor'],
+        ['spd', 'SPD (Lembar ke, Kode Nomor, Nomor)']]
+        .map(([v, label]) => '<option value="' + v + '"'
+          + ((t.meta_style || (t.titled ? 'judul' : 'standar')) === v ? ' selected' : '')
+          + '>' + label + '</option>').join('')
+      + '</select></label>'
+      + '<label class="field"><span>Blok penandatangan unit</span><select class="input" id="tpl-signatory-mode">'
+      + [['unit', 'Tampilkan penandatangan unit'], ['none', 'Tidak tampilkan (mis. laporan petugas)']]
+        .map(([v, label]) => '<option value="' + v + '"'
+          + ((t.signatory_mode || 'unit') === v ? ' selected' : '') + '>' + label + '</option>').join('')
+      + '</select></label>'
       + '<label class="field"><span>Lampiran daftar nama</span><select class="input" id="tpl-participants">'
       + [['wajib', 'Wajib'], ['pilihan', 'Pilihan'], ['tidak', 'Tidak ada']]
         .map(([v, label]) => '<option value="' + v + '"'
@@ -1833,6 +1852,8 @@
     if (get('tpl-code') !== null) t.code = get('tpl-code').trim();
     if (get('tpl-sifat')) t.sifat = get('tpl-sifat');
     if (get('tpl-meta')) t.meta_label = get('tpl-meta');
+    if (get('tpl-meta-style')) t.meta_style = get('tpl-meta-style');
+    if (get('tpl-signatory-mode')) t.signatory_mode = get('tpl-signatory-mode');
     if (get('tpl-participants')) t.participants_mode = get('tpl-participants');
     const detail = document.getElementById('tpl-detail');
     if (detail) t.show_detail_table = detail.checked;
@@ -2192,10 +2213,16 @@
     });
     bindExportButtons(root, () => l);
     const docxBtn = $('[data-action="docx"]', root);
-    if (docxBtn) docxBtn.addEventListener('click', () => {
+    if (docxBtn) docxBtn.addEventListener('click', async () => {
       const name = (l.number_full || 'draft-surat').replace(/[^\w.-]+/g, '-') + '.docx';
-      downloadBlob(L.docxBlob(l, Store), name);
-      toast('DOCX diunduh.');
+      try {
+        await withBtnLoading(docxBtn, 'Menyiapkan DOCX…', async () => {
+          downloadBlob(await L.docxBlob(l, Store), name);
+        });
+        toast('DOCX diunduh.');
+      } catch (e) {
+        toast(e.message, true);
+      }
     });
     const dupBtn = $('[data-action="duplicate"]', root);
     if (dupBtn) dupBtn.addEventListener('click', () => {
@@ -2556,8 +2583,15 @@
 
   /* ---------- pengaturan admin ---------- */
   function assetCard(kind, target, title, subtitle) {
-    const url = kind === 'stamp' ? target.stamp_url : target.signature_url;
-    const width = kind === 'stamp' ? (target.stamp_width || 110) : (target.signature_width || 150);
+    const isKopLogo = kind === 'kop-logo';
+    const customUrl = isKopLogo
+      ? ((target.letterhead || {}).logo_url || (target.letterhead || {}).logo_path || '')
+      : '';
+    const url = isKopLogo
+      ? (customUrl || 'assets/logo-provinsi-jatim.svg')
+      : kind === 'stamp' ? target.stamp_url : target.signature_url;
+    const width = isKopLogo ? 65
+      : kind === 'stamp' ? (target.stamp_width || 110) : (target.signature_width || 150);
     const min = kind === 'stamp' ? 60 : 80;
     const max = kind === 'stamp' ? 180 : 220;
     const key = kind + ':' + target.id;
@@ -2569,22 +2603,30 @@
           + '" style="width:' + width + 'px">'
         : '<span class="muted small">Belum diunggah.<br>Surat tampil dengan ruang tanda tangan kosong.</span>')
       + '</div>'
-      + '<label class="field" style="margin-top:12px"><span>Lebar di surat: '
-      + '<span data-asset-width-label="' + esc(key) + '">' + width + '</span> px</span>'
-      + '<input type="range" min="' + min + '" max="' + max + '" step="2" value="' + width
-      + '" data-asset-width="' + esc(key) + '" aria-label="Lebar ' + esc(title) + ' di surat"></label>'
+      + (isKopLogo
+        ? '<p class="muted small">' + (customUrl
+          ? 'Gambar unggahan Admin sedang dipakai. Menghapusnya mengembalikan lambang Provinsi Jawa Timur bawaan aplikasi.'
+          : 'Lambang Provinsi Jawa Timur bawaan aplikasi sedang dipakai. Logo SMA Negeri 1 Bancar tidak dipakai pada kop surat Sekolah.')
+          + '</p>'
+        : '<label class="field" style="margin-top:12px"><span>Lebar di surat: '
+          + '<span data-asset-width-label="' + esc(key) + '">' + width + '</span> px</span>'
+          + '<input type="range" min="' + min + '" max="' + max + '" step="2" value="' + width
+          + '" data-asset-width="' + esc(key) + '" aria-label="Lebar ' + esc(title) + ' di surat"></label>')
       + '<div class="asset-actions">'
-      + '<label class="btn btn-gold" style="margin:0">' + (url ? 'Ganti Gambar' : 'Unggah Gambar')
+      + '<label class="btn btn-gold" style="margin:0">'
+      + (isKopLogo ? (customUrl ? 'Ganti Logo Kop Provinsi' : 'Unggah Logo Kop Provinsi')
+        : (url ? 'Ganti Gambar' : 'Unggah Gambar'))
       + '<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-asset-file="'
       + esc(key) + '"></label>'
-      + (url
-        ? '<button class="btn btn-danger" data-asset-delete="' + esc(key) + '">Hapus</button>'
+      + ((isKopLogo ? customUrl : url)
+        ? '<button class="btn btn-danger" data-asset-delete="' + esc(key) + '">'
+          + (isKopLogo ? 'Hapus Unggahan' : 'Hapus') + '</button>'
         : '')
       + '</div></div>';
   }
   function assetTarget(key) {
     const [kind, id] = key.split(':');
-    const target = kind === 'stamp'
+    const target = (kind === 'stamp' || kind === 'kop-logo')
       ? Store.state.units.find((u) => u.id === id)
       : Store.state.signatories.find((s) => s.id === id);
     return { kind, target };
@@ -2658,6 +2700,17 @@
         : '<p class="muted">Belum ada kode klasifikasi.</p>')
       + '</div>'
 
+      + '<div class="card" style="margin-bottom:16px"><h2>Logo Kop Surat Sekolah</h2>'
+      + '<p class="muted small">Kop unit Sekolah memakai <strong>lambang Provinsi Jawa Timur</strong> '
+      + 'sesuai template terbaru Admin TU, bukan logo SMA Negeri 1 Bancar. Logo sekolah tetap dipakai '
+      + 'sebagai ikon aplikasi, sidebar, dan halaman masuk. Teks kop tetap dapat diubah pada kartu '
+      + 'Unit Penerbit di atas. Bila gambar unggahan dihapus, aplikasi kembali ke lambang provinsi bawaan.</p>'
+      + '<div class="asset-grid">'
+      + Store.state.units.filter((u) => u.slug === 'sekolah').map((u) =>
+        assetCard('kop-logo', u, 'Logo Kop Provinsi Jawa Timur',
+          'Lambang provinsi untuk kop surat unit Sekolah. Unggah hanya bila Admin TU mempunyai berkas lambang provinsi yang lebih bersih.')).join('')
+      + '</div></div>'
+
       + '<div class="card" style="margin-bottom:16px"><h2>Tanda Tangan dan Stempel</h2>'
       + '<p class="muted small">Paling bagus memakai <strong>PNG transparan</strong>. '
       + 'Foto atau scan tanda tangan/stempel di <strong>kertas putih</strong> (JPG biasa) juga bisa: '
@@ -2725,10 +2778,15 @@
       + 'Mengubah pola hanya memengaruhi surat berikutnya.</span></label>'
       + '<label class="field full"><span>Kop Surat <span class="hint">(satu baris per baris kop)</span></span>'
       + '<textarea class="input" id="un-kop" rows="4">' + esc((lh.lines || []).join('\n')) + '</textarea></label>'
-      + '<label class="field full"><span>Alamat pada Kop</span><input class="input" id="un-address" value="'
-      + esc(lh.address || '') + '"></label>'
-      + '<label class="field full"><span>Kontak pada Kop</span><input class="input" id="un-contact" value="'
-      + esc(lh.contact || '') + '" placeholder="Telepon · Pos-el · Laman"></label>'
+      + '<label class="field full"><span>Alamat pada Kop</span><textarea class="input" id="un-address" rows="2">'
+      + esc(lh.address || '') + '</textarea></label>'
+      + '<label class="field full"><span>Kontak pada Kop <span class="hint">(satu baris per baris kontak)</span></span>'
+      + '<textarea class="input" id="un-contact" rows="3" placeholder="Telepon ..., Faksimile: -,\nPos-el: ..., Laman: ...">'
+      + esc(lh.contact || '') + '</textarea>'
+      + (u.slug === 'sekolah'
+        ? '<span class="hint">Gambar di kiri kop unit Sekolah adalah lambang Provinsi Jawa Timur. '
+          + 'Logo SMA Negeri 1 Bancar hanya identitas aplikasi, bukan kop surat.</span>' : '')
+      + '</label>'
       + '</div>',
       existing ? 'Simpan Unit' : 'Tambah Unit',
       async () => {
@@ -2822,7 +2880,9 @@
     }
     const title = kind === 'stamp'
       ? 'Stempel Unit ' + target.name
-      : 'Tanda Tangan ' + target.position_label;
+      : kind === 'kop-logo'
+        ? 'Logo Kop Provinsi Jawa Timur'
+        : 'Tanda Tangan ' + target.position_label;
     let threshold = 242;
     let processedUrl = prepared.process(threshold);
     const root = $('#modal-root');
@@ -2863,7 +2923,9 @@
           () => Store.saveAsset(kind, target, dataUrl));
         closeModal();
         render();
-        toast(title + ' tersimpan dan akan tampil pada surat yang disetujui TU.');
+        toast(kind === 'kop-logo'
+          ? 'Logo kop provinsi tersimpan dan akan tampil pada kop surat Sekolah.'
+          : title + ' tersimpan dan akan tampil pada surat yang disetujui TU.');
       } catch (e) {
         toast(e.message, true);
       }
@@ -2958,10 +3020,15 @@
         if (!target) return;
         const label = kind === 'stamp'
           ? 'stempel unit ' + target.name
-          : 'tanda tangan ' + target.position_label;
+          : kind === 'kop-logo'
+            ? 'logo kop provinsi unggahan Admin'
+            : 'tanda tangan ' + target.position_label;
         const ok = await confirmModal('Hapus gambar?',
-          '<p>Gambar ' + esc(label) + ' akan dihapus. Surat berikutnya tampil '
-          + 'dengan ruang tanda tangan kosong sampai gambar baru diunggah.</p>',
+          '<p>Gambar ' + esc(label) + ' akan dihapus. '
+          + (kind === 'kop-logo'
+            ? 'Kop surat Sekolah kembali memakai lambang Provinsi Jawa Timur bawaan aplikasi, bukan logo sekolah.'
+            : 'Surat berikutnya tampil dengan ruang tanda tangan kosong sampai gambar baru diunggah.')
+          + '</p>',
           'Ya, hapus gambar', true);
         if (!ok) return;
         try {

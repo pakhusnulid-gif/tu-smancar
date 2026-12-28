@@ -21,6 +21,8 @@
       : (t.code != null ? t.code : (m.code || ''));
     t.sifat = t.default_sifat || t.sifat || m.sifat || 'penting';
     t.meta_label = t.meta_label || m.meta_label || 'Perihal';
+    t.meta_style = t.meta_style || m.meta_style || (t.titled ? 'judul' : 'standar');
+    t.signatory_mode = t.signatory_mode || m.signatory_mode || 'unit';
     t.opening = t.opening != null ? t.opening : (m.opening || '');
     t.body = t.body_template || t.body || m.body || '';
     t.closing = t.closing != null ? t.closing : (m.closing || '');
@@ -122,6 +124,40 @@
           } else {
             data.templates = data.templates.map((t) =>
               normalizeTemplate(t, D.TEMPLATES.find((m) => m.slug === t.slug)));
+          }
+          /* Migrasi demo lama ke template/kop terbaru Admin TU. */
+          if (!Array.isArray(data.codes)) data.codes = this.clone(D.CODES);
+          (D.CODES || []).forEach((c) => {
+            if (!data.codes.some((x) => x.unit_slug === c.unit_slug && x.code === c.code)) {
+              data.codes.push(Object.assign({}, c));
+            }
+          });
+          (D.TEMPLATES || []).forEach((t) => {
+            if (!data.templates.some((x) => x.slug === t.slug)) {
+              data.templates.push(normalizeTemplate(this.clone(t)));
+            }
+          });
+          const replaceIfOld = (slug, oldStart) => {
+            const at = data.templates.findIndex((t) => t.slug === slug);
+            const fresh = (D.TEMPLATES || []).find((t) => t.slug === slug);
+            if (at >= 0 && fresh && String(data.templates[at].body || '').startsWith(oldStart)) {
+              data.templates[at] = normalizeTemplate(this.clone(fresh));
+            }
+          };
+          replaceIfOld('pemberitahuan-kegiatan-internal', 'Mengharap dengan hormat kehadiran');
+          replaceIfOld('permohonan-pemateri', 'Sehubungan dengan akan diselenggarakannya');
+          const school = (data.units || []).find((u) => u.slug === 'sekolah');
+          const freshSchool = (D.UNITS || []).find((u) => u.slug === 'sekolah');
+          if (school && freshSchool) {
+            const oldContact = 'Telepon (0356) 4161711 · Pos-el: sman1.bancar@yahoo.co.id · Laman: https://sman1bancar.sch.id/';
+            if (!school.letterhead || school.letterhead.contact === oldContact) {
+              school.letterhead = Object.assign({}, this.clone(freshSchool.letterhead),
+                school.letterhead && school.letterhead.logo_path
+                  ? { logo_path: school.letterhead.logo_path } : {});
+            } else {
+              school.letterhead = normalizeLetterhead(school.letterhead);
+              school.letterhead.logo = 'provinsi-jawa-timur';
+            }
           }
           (data.signatories || []).forEach((x) => {
             if (x.rank_grade === undefined) x.rank_grade = x.rank_label || '';
@@ -353,7 +389,10 @@
       // (SQL 05 belum dijalankan) pakai redaksi awal lokal sebagai
       // cadangan agar aplikasi tetap jalan.
       const merged = {};
-      dbTemplates.forEach((t) => {
+      const unitPriority = { sekolah: 0, dwp: 1, osis: 2 };
+      dbTemplates.slice().sort((a, b) =>
+        (unitPriority[unitSlug[a.unit_id]] ?? 9) - (unitPriority[unitSlug[b.unit_id]] ?? 9)
+        || (a.sort_order || 99) - (b.sort_order || 99)).forEach((t) => {
         const meta = D.TEMPLATES.find((m) => m.slug === t.slug) || {};
         if (!merged[t.slug]) {
           merged[t.slug] = normalizeTemplate(Object.assign({}, t, {
@@ -446,12 +485,15 @@
      * ekspor PDF/JPG tidak terhalang CORS. */
     async resolveAssets() {
       const targets = [];
-      this.state.units.forEach((u) => targets.push([u, 'stamp_path', 'stamp_url']));
+      this.state.units.forEach((u) => {
+        targets.push([u, 'stamp_path', 'stamp_url']);
+        if (u.letterhead) targets.push([u.letterhead, 'logo_path', 'logo_url']);
+      });
       this.state.signatories.forEach((s) => targets.push([s, 'signature_path', 'signature_url']));
       await Promise.all(targets.map(async ([obj, pathKey, urlKey]) => {
         const path = obj[pathKey];
         if (!path) { obj[urlKey] = null; return; }
-        if (path.startsWith('data:')) { obj[urlKey] = path; return; }
+        if (String(path).startsWith('data:')) { obj[urlKey] = path; return; }
         if (this.mode !== 'supabase') { obj[urlKey] = null; return; }
         try {
           const signed = await this.sbFetch(
@@ -475,55 +517,91 @@
     async saveAsset(kind, target, dataUrl) {
       const pathKey = kind === 'stamp' ? 'stamp_path' : 'signature_path';
       const urlKey = kind === 'stamp' ? 'stamp_url' : 'signature_url';
+      if (kind === 'kop-logo') {
+        target.letterhead = normalizeLetterhead(target.letterhead);
+        target.letterhead.logo = 'provinsi-jawa-timur';
+      }
       if (this.mode === 'demo') {
-        target[pathKey] = dataUrl;
-        target[urlKey] = dataUrl;
+        if (kind === 'kop-logo') {
+          target.letterhead.logo_path = dataUrl;
+          target.letterhead.logo_url = dataUrl;
+        } else {
+          target[pathKey] = dataUrl;
+          target[urlKey] = dataUrl;
+        }
         this.demoSave();
         return;
       }
       const path = kind === 'stamp'
         ? 'aset/stempel/' + target.slug + '.png'
-        : 'aset/tanda-tangan/' + target.id + '.png';
+        : kind === 'kop-logo'
+          ? 'aset/logo-kop/' + target.slug + '.png'
+          : 'aset/tanda-tangan/' + target.id + '.png';
       const blob = await (await fetch(dataUrl)).blob();
       await this.sbFetch('/storage/v1/object/surat-smancar/' + path, {
         method: 'POST',
         headers: { 'Content-Type': 'image/png', 'x-upsert': 'true' },
         body: blob
       });
-      const table = kind === 'stamp' ? 'tu_units' : 'tu_signatories';
+      const table = kind === 'signature' ? 'tu_signatories' : 'tu_units';
       try {
+        const patch = kind === 'kop-logo'
+          ? { letterhead: Object.assign({}, target.letterhead, { logo_path: path }) }
+          : { [pathKey]: path };
         await this.sbFetch('/rest/v1/' + table + '?id=eq.' + target.id, {
-          method: 'PATCH', body: { [pathKey]: path }
+          method: 'PATCH', body: patch
         });
       } catch (e) {
         throw new Error('Gambar terunggah, tetapi kolom ' + pathKey
           + ' belum ada di database. Jalankan file supabase/03-tanda-tangan-stempel.sql '
           + 'di SQL Editor Supabase, lalu unggah ulang. (' + e.message + ')');
       }
-      target[pathKey] = path;
-      target[urlKey] = dataUrl;
+      if (kind === 'kop-logo') {
+        target.letterhead.logo_path = path;
+        target.letterhead.logo_url = dataUrl;
+      } else {
+        target[pathKey] = path;
+        target[urlKey] = dataUrl;
+      }
     },
     async deleteAsset(kind, target) {
       const pathKey = kind === 'stamp' ? 'stamp_path' : 'signature_path';
       const urlKey = kind === 'stamp' ? 'stamp_url' : 'signature_url';
+      if (kind === 'kop-logo') {
+        target.letterhead = normalizeLetterhead(target.letterhead);
+        target.letterhead.logo = 'provinsi-jawa-timur';
+      }
       if (this.mode === 'demo') {
-        target[pathKey] = null;
-        target[urlKey] = null;
+        if (kind === 'kop-logo') {
+          target.letterhead.logo_path = '';
+          target.letterhead.logo_url = '';
+        } else {
+          target[pathKey] = null;
+          target[urlKey] = null;
+        }
         this.demoSave();
         return;
       }
-      const path = target[pathKey];
-      const table = kind === 'stamp' ? 'tu_units' : 'tu_signatories';
+      const path = kind === 'kop-logo' ? target.letterhead.logo_path : target[pathKey];
+      const table = kind === 'signature' ? 'tu_signatories' : 'tu_units';
+      const patch = kind === 'kop-logo'
+        ? { letterhead: Object.assign({}, target.letterhead, { logo_path: '' }) }
+        : { [pathKey]: null };
       await this.sbFetch('/rest/v1/' + table + '?id=eq.' + target.id, {
-        method: 'PATCH', body: { [pathKey]: null }
+        method: 'PATCH', body: patch
       });
       if (path && !path.startsWith('data:')) {
         try {
           await this.sbFetch('/storage/v1/object/surat-smancar/' + path, { method: 'DELETE' });
         } catch (e) { /* berkas yatim tidak menghalangi penghapusan */ }
       }
-      target[pathKey] = null;
-      target[urlKey] = null;
+      if (kind === 'kop-logo') {
+        target.letterhead.logo_path = '';
+        target.letterhead.logo_url = '';
+      } else {
+        target[pathKey] = null;
+        target[urlKey] = null;
+      }
     },
 
     /* ---------- init ---------- */
@@ -905,6 +983,9 @@
         code: String(data.code || '').trim(),
         sifat: data.sifat || 'penting',
         meta_label: data.meta_label === 'Hal' ? 'Hal' : 'Perihal',
+        meta_style: ['standar', 'pemberitahuan', 'judul', 'spd'].includes(data.meta_style)
+          ? data.meta_style : (data.titled ? 'judul' : 'standar'),
+        signatory_mode: data.signatory_mode === 'none' ? 'none' : 'unit',
         opening: String(data.opening || '').trim(),
         body: String(data.body || '').trim(),
         closing: String(data.closing || '').trim(),
@@ -966,7 +1047,8 @@
           fields: clean.fields, body_template: clean.body,
           opening: clean.opening, closing: clean.closing,
           default_code: clean.code, default_sifat: clean.sifat,
-          meta_label: clean.meta_label, show_detail_table: clean.show_detail_table,
+          meta_label: clean.meta_label, meta_style: clean.meta_style,
+          signatory_mode: clean.signatory_mode, show_detail_table: clean.show_detail_table,
           participants_mode: clean.participants_mode, titled: clean.titled,
           requires_participants: clean.participants_mode === 'wajib',
           sort_order: clean.sort_order, is_active: clean.is_active
@@ -982,7 +1064,22 @@
             dbIds[unitSlug] = rows[0].id;
           }
         } catch (e) {
-          if (/opening|closing|default_code|default_sifat|meta_label|show_detail_table|participants_mode|titled/i.test(e.message)) {
+          if (/meta_style|signatory_mode/i.test(e.message)) {
+            /* SQL 07 belum di-Run: simpan tanpa kolom gaya baru agar
+             * editor template lama tetap bekerja. */
+            const retryPayload = Object.assign({}, payload);
+            delete retryPayload.meta_style;
+            delete retryPayload.signatory_mode;
+            if (dbIds[unitSlug]) {
+              await this.sbFetch('/rest/v1/tu_templates?id=eq.' + dbIds[unitSlug],
+                { method: 'PATCH', body: retryPayload });
+            } else {
+              const rows = await this.sbFetch('/rest/v1/tu_templates', {
+                method: 'POST', headers: { Prefer: 'return=representation' }, body: retryPayload
+              });
+              dbIds[unitSlug] = rows[0].id;
+            }
+          } else if (/opening|closing|default_code|default_sifat|meta_label|show_detail_table|participants_mode|titled/i.test(e.message)) {
             throw new Error('Kolom template CRUD belum ada di database. '
               + 'Jalankan supabase/05-template-crud.sql di SQL Editor Supabase, lalu coba lagi. (' + e.message + ')');
           }
@@ -1199,6 +1296,10 @@
       if (dup) throw new Error('Unit dengan nama serupa sudah ada (' + dup.name + ').');
       const lines = String(data.letterhead_lines || '').split('\n')
         .map((x) => x.trim()).filter(Boolean);
+      const existingUnit = data.id
+        ? this.state.units.find((u) => u.id === data.id) : null;
+      const existingLetterhead = existingUnit
+        ? normalizeLetterhead(existingUnit.letterhead) : {};
       const clean = {
         slug, name,
         unit_code: String(data.unit_code || slug.toUpperCase()).trim(),
@@ -1207,7 +1308,10 @@
         letterhead: {
           lines: lines.length ? lines : [name.toUpperCase()],
           address: String(data.letterhead_address || '').trim(),
-          contact: String(data.letterhead_contact || '').trim()
+          contact: String(data.letterhead_contact || '').trim(),
+          logo: slug === 'sekolah' ? 'provinsi-jawa-timur' : (existingLetterhead.logo || ''),
+          logo_path: existingLetterhead.logo_path || '',
+          logo_url: existingLetterhead.logo_url || ''
         }
       };
       if (!clean.number_pattern.includes('{nomor}')) {
@@ -1457,14 +1561,45 @@
     }
   };
 
-  function normalizeLetterhead(lh) {
-    if (!lh || typeof lh !== 'object') return { lines: [], address: '', contact: '' };
-    if (Array.isArray(lh.lines)) return lh;
-    const lines = [lh.line1, lh.line2, lh.line3, lh.line4].filter(Boolean);
-    const contact = [lh.phone ? 'Telepon ' + lh.phone : '',
-      lh.email ? 'Pos-el: ' + lh.email : '',
-      lh.website ? 'Laman: ' + lh.website : ''].filter(Boolean).join(' · ');
-    return { lines, address: lh.address || '', contact };
+  function normalizeLetterhead(value) {
+    const lh = value || {};
+    let lines = Array.isArray(lh.lines) ? lh.lines.filter(Boolean) : [];
+    let address = lh.address || '';
+    let contact = lh.contact || '';
+    if (!lines.length) {
+      lines = [lh.line1, lh.line2, lh.line3, lh.line4].filter(Boolean);
+    }
+    if (!address) address = lh.address || '';
+    if (!contact) {
+      contact = [
+        lh.phone ? 'Telepon ' + lh.phone : '',
+        lh.email ? 'Pos-el: ' + lh.email : '',
+        lh.website ? 'Laman: ' + lh.website : ''
+      ].filter(Boolean).join(' · ');
+    }
+    /* Data unit lama dari seed sebelum template Admin TU 28 Desember
+     * 2026 masih menyimpan kontak satu baris tanpa faksimile. Hanya
+     * bawaan persis lama ini yang dinormalisasi ke kop resmi terbaru;
+     * teks kop yang sudah diubah Admin tidak ditimpa. */
+    const officialLines = [
+      'PEMERINTAH PROVINSI JAWA TIMUR',
+      'DINAS PENDIDIKAN',
+      'SEKOLAH MENENGAH ATAS NEGERI 1 BANCAR'
+    ];
+    const isOfficialSchool = lines.join('|') === officialLines.join('|');
+    if (isOfficialSchool
+      && address === 'Jalan Desa Bancar-Ngampelrejo, Bancar, Tuban 62354'
+      && contact === 'Telepon (0356) 4161711 · Pos-el: sman1.bancar@yahoo.co.id · Laman: https://sman1bancar.sch.id/') {
+      address = 'Jalan Desa Bancar-Ngampelrejo, Bancar, Tuban 62354,';
+      contact = 'Telepon (0356) 4161711, Faksimile: -,\n'
+        + 'Pos-el: sman1.bancar@yahoo.co.id, Laman: https://sman1bancar.sch.id/';
+    }
+    return {
+      lines, address, contact,
+      logo: lh.logo || (isOfficialSchool ? 'provinsi-jawa-timur' : ''),
+      logo_path: lh.logo_path || '',
+      logo_url: lh.logo_url || ''
+    };
   }
 
   window.TU_STORE = Store;
