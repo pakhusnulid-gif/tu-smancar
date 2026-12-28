@@ -269,10 +269,10 @@
       closing: 'Demikian surat pernyataan ini kami buat dengan sebenar-benarnya untuk dapat dipergunakan sebagaimana mestinya.'
     },
     {
-      slug: 'surat-perjalanan-dinas', name: 'Surat Perjalanan Dinas (SPD)',
+      slug: 'surat-perjalanan-dinas', name: 'Surat Perintah Perjalanan Dinas (SPPD)',
       units: ['sekolah'], code: '400.3.10', sifat: 'biasa', meta_label: 'Perihal', titled: true, meta_style: 'spd',
       opening: '', show_detail_table: false, participants_mode: 'tidak',
-      description: 'Formulir Surat Perjalanan Dinas beserta pengesahan berangkat/tiba dan catatan perjalanan.',
+      description: 'Formulir Surat Perintah Perjalanan Dinas beserta pengesahan berangkat/tiba dan catatan perjalanan.',
       fields: [
         { key: 'lembar_ke', label: 'Lembar ke', type: 'text', required: false, placeholder: 'Contoh: 1' },
         { key: 'kuasa_pengguna_anggaran', label: 'Kuasa Pengguna Anggaran', type: 'text', required: true, placeholder: 'Contoh: Nama Kepala Sekolah Contoh' },
@@ -293,7 +293,7 @@
         { key: 'keterangan_lain', label: 'Keterangan lain-lain/dasar tugas', type: 'textarea', required: false, placeholder: 'Contoh: Dasar: tugas pokok sebagai ...' },
         { key: 'pengesahan_perjalanan', label: 'Pengesahan berangkat/tiba dan catatan perjalanan', type: 'textarea', required: false, placeholder: 'Contoh: I. Berangkat dari ... ke ... pada tanggal ...' }
       ],
-      body: '1. Kuasa Pengguna Anggaran : {kuasa_pengguna_anggaran}\n2. Nama/NIP Pegawai yang melaksanakan Perjalanan Dinas : {pegawai_nama_nip}\n3. Pangkat dan Golongan : {pegawai_pangkat}\nJabatan/Instansi : {pegawai_jabatan_instansi}\nTingkat Biaya Perjalanan Dinas : {tingkat_biaya}\n4. Maksud Perjalanan Dinas : {maksud_perjalanan}\n5. Alat Angkutan yang dipergunakan : {alat_angkutan}\n6. Tempat berangkat : {tempat_berangkat}\nTempat tujuan : {tempat_tujuan}\n7. Lamanya Perjalanan Dinas : {lama_perjalanan}\nTanggal Berangkat : {tanggal_berangkat}\nTanggal Harus Kembali/Tiba di Tempat : {tanggal_kembali}\n8. Pengikut : {pengikut}\n9. Pembebanan Anggaran\nInstansi : {pembebanan_instansi}\nAkun : {pembebanan_akun}\n10. Keterangan lain-lain : {keterangan_lain}\n\nDikeluarkan di : Bancar\nTanggal : {tanggal_surat}\nKuasa Pengguna Anggaran : {kuasa_pengguna_anggaran}\n\nPengesahan berangkat/tiba:\n{pengesahan_perjalanan}\n\nCatatan lain-lain dan perhatian: Pengguna Anggaran/Kuasa Pengguna Anggaran/Pejabat Pembuat Komitmen yang menerbitkan Surat Perjalanan Dinas (SPD), pegawai yang melakukan perjalanan dinas, para pejabat yang mengesahkan tanggal berangkat/tiba, serta bendahara pengeluaran bertanggung jawab berdasarkan peraturan-peraturan Keuangan Negara, apabila Negara menderita rugi akibat kesalahan, kelalaian, dan kealpaannya.',
+      body: '1. Kuasa Pengguna Anggaran : {kuasa_pengguna_anggaran}\n2. Nama/NIP Pegawai yang melaksanakan Perjalanan Dinas : {pegawai_nama_nip}\n3. Pangkat dan Golongan : {pegawai_pangkat}\nJabatan/Instansi : {pegawai_jabatan_instansi}\nTingkat Biaya Perjalanan Dinas : {tingkat_biaya}\n4. Maksud Perjalanan Dinas : {maksud_perjalanan}\n5. Alat Angkutan yang dipergunakan : {alat_angkutan}\n6. Tempat berangkat : {tempat_berangkat}\nTempat tujuan : {tempat_tujuan}\n7. Lamanya Perjalanan Dinas : {lama_perjalanan}\nTanggal Berangkat : {tanggal_berangkat}\nTanggal Harus Kembali/Tiba di Tempat : {tanggal_kembali}\n8. Pengikut : {pengikut}\n9. Pembebanan Anggaran\nInstansi : {pembebanan_instansi}\nAkun : {pembebanan_akun}\n10. Keterangan lain-lain : {keterangan_lain}\n\nDikeluarkan di : Bancar\nTanggal : {tanggal_surat}\nKuasa Pengguna Anggaran : {kuasa_pengguna_anggaran}\n\nPengesahan berangkat/tiba:\n{pengesahan_perjalanan}\n\nCatatan lain-lain dan perhatian: Pengguna Anggaran/Kuasa Pengguna Anggaran/Pejabat Pembuat Komitmen yang menerbitkan Surat Perintah Perjalanan Dinas (SPPD), pegawai yang melakukan perjalanan dinas, para pejabat yang mengesahkan tanggal berangkat/tiba, serta bendahara pengeluaran bertanggung jawab berdasarkan peraturan-peraturan Keuangan Negara, apabila Negara menderita rugi akibat kesalahan, kelalaian, dan kealpaannya.',
       closing: ''
     },
     {

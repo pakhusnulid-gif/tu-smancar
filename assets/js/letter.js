@@ -238,7 +238,7 @@
    * lain tetap paragraf biasa dengan baris baru dipertahankan. */
   /* Pecah satu baris "Label : nilai". Label boleh panjang seperti
    * "Nama/NIP Pegawai yang melaksanakan Perjalanan Dinas"; kalimat
-   * penjelasan panjang (catatan SPD) bukan label. */
+   * penjelasan panjang (catatan SPPD) bukan label. */
   function parseLabelLine(line) {
     const at = String(line || '').indexOf(':');
     if (at < 2) return null;
@@ -248,7 +248,7 @@
   }
 
   /* Struktur paragraf untuk render HTML dan DOCX yang sama:
-   * - SPD bernomor 1-10 menjadi tabel formulir resmi;
+   * - SPPD bernomor 1-10 menjadi tabel formulir resmi;
    * - rangkaian Label : nilai menjadi tabel identitas sejajar,
    *   walaupun didahului/diakhiri kalimat pengantar;
    * - baris lanjutan nilai (mis. alasan siswa pindah) tetap
@@ -309,7 +309,7 @@
     });
     flushIdentity();
     /* Satu baris label saja bukan blok identitas, kecuali judul
-     * pengesahan SPD yang nilainya menyusul di baris berikutnya. */
+     * pengesahan SPPD yang nilainya menyusul di baris berikutnya. */
     return blocks.map((block) => {
       if (block.type === 'identity' && block.rows.length === 1
         && !/^Pengesahan/i.test(block.rows[0].label)) {
@@ -850,7 +850,7 @@
       + '<w:spacing w:after="' + (spdDocx ? 100 : 180) + '"/></w:pPr></w:p>';
 
     /* DOCX memakai struktur blok yang sama dengan pratinjau HTML:
-     * tabel SPD dan tabel identitas tidak diratakan jadi paragraf. */
+     * tabel SPPD dan tabel identitas tidak diratakan jadi paragraf. */
     const lampiran = (letter.form_data && letter.form_data.lampiran_teks)
       || (letter.participants && letter.participants.length ? '1 (satu) berkas' : '-');
     let paras = '';

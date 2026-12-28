@@ -25,6 +25,21 @@
     t.signatory_mode = t.signatory_mode || m.signatory_mode || 'unit';
     t.opening = t.opening != null ? t.opening : (m.opening || '');
     t.body = t.body_template || t.body || m.body || '';
+    /* Koreksi istilah resmi SPPD untuk baris database lama yang masih
+     * persis bawaan. Slug dan meta_style internal 'spd' dipertahankan
+     * agar data lama tidak putus; nama khusus hasil edit Admin tidak
+     * ditimpa. SQL 08 membersihkan nama yang sama di database. */
+    if (t.slug === 'surat-perjalanan-dinas'
+      && t.name === 'Surat Perjalanan Dinas (SPD)') {
+      t.name = 'Surat Perintah Perjalanan Dinas (SPPD)';
+      if (t.description === 'Formulir Surat Perjalanan Dinas beserta pengesahan berangkat/tiba dan catatan perjalanan.') {
+        t.description = 'Formulir Surat Perintah Perjalanan Dinas beserta pengesahan berangkat/tiba dan catatan perjalanan.';
+      }
+      t.body = String(t.body).replace(
+        'yang menerbitkan Surat Perjalanan Dinas (SPD)',
+        'yang menerbitkan Surat Perintah Perjalanan Dinas (SPPD)'
+      );
+    }
     t.closing = t.closing != null ? t.closing : (m.closing || '');
     t.show_detail_table = t.show_detail_table != null ? !!t.show_detail_table
       : m.show_detail_table !== false;

@@ -203,7 +203,7 @@ Template awal diambil dari contoh surat yang benar-benar dipakai client.
 | 14 | Surat Pernyataan Lolos Butuh Melepas PNS | Sekolah | Kode 400.3.10.1; dasar kesediaan menerima, identitas pegawai, sekolah tujuan, alasan |
 | 15 | Surat Keterangan Penelitian | Sekolah | Identitas penandatangan dan peneliti, universitas/prodi/NIM, waktu dan judul penelitian |
 | 16 | Surat Pernyataan Kesediaan Menerima Siswa Pindah | Sekolah | Kode 400.3.12.1; identitas siswa, asal sekolah, alamat, alasan pindah |
-| 17 | Surat Perjalanan Dinas (SPD) | Sekolah | Kode 400.3.10; meta Lembar ke/Kode Nomor/Nomor, tabel perjalanan 1–10, pengesahan dan catatan |
+| 17 | Surat Perintah Perjalanan Dinas (SPPD) | Sekolah | Kode 400.3.10; meta Lembar ke/Kode Nomor/Nomor, tabel perjalanan 1–10, pengesahan dan catatan |
 | 18 | Laporan Perjalanan Dinas | Sekolah | Kode rujukan SPT 000.1.2.3; dasar SPT, maksud, waktu, petugas, tujuan, arahan, saran, lain-lain, penanggung jawab petugas |
 
 ### Prinsip formulir template
@@ -215,7 +215,7 @@ Template awal diambil dari contoh surat yang benar-benar dipakai client.
 - Lampiran yang disebut dalam isi surat wajib mempunyai isi.
 - Pratinjau A4 berubah langsung mengikuti isian.
 - Teks baku template hanya dapat diubah Admin TU.
-- Template adalah dokumen redaksi yang dapat di-CRUD Admin TU secara mandiri: nama, unit pemakai, kode dan sifat bawaan, label Perihal/Hal, gaya meta standar/pemberitahuan Admin TU/judul tengah/SPD, mode blok penandatangan, sapaan pembuka, paragraf isi, tabel rincian kegiatan (hari/tanggal, waktu, tempat, acara, keterangan), penutup, mode lampiran (wajib/pilihan/tidak ada), aktif/nonaktif, dan duplikat.
+- Template adalah dokumen redaksi yang dapat di-CRUD Admin TU secara mandiri: nama, unit pemakai, kode dan sifat bawaan, label Perihal/Hal, gaya meta standar/pemberitahuan Admin TU/judul tengah/SPPD, mode blok penandatangan, sapaan pembuka, paragraf isi, tabel rincian kegiatan (hari/tanggal, waktu, tempat, acara, keterangan), penutup, mode lampiran (wajib/pilihan/tidak ada), aktif/nonaktif, dan duplikat.
 - Penanda isian (`{penerima}`, `{perihal}`, `{nama_kegiatan}`, `{hari_tanggal}`, `{waktu}`, `{tempat}`, `{keterangan}`, `{nama_pengaju}`, `{peran_pengaju}`, dan penanda field khusus) disisipkan lewat tombol klik di editor; pratinjau A4 editor berubah langsung memakai data contoh; penanda tidak dikenal menghalangi simpan.
 - Field formulir khusus per template diatur Admin TU: label, nama penanda, jenis teks pendek/teks panjang/tanggal/pilihan/daftar bernomor, wajib/pilihan, contoh isian. Field Keterangan berjenis daftar bernomor, guru menambah baris satu-satu dan tampil bernomor di surat.
 - Saat surat diajukan, redaksi hasil jadi dibekukan sebagai snapshot di surat; mengubah template sesudahnya tidak mengubah surat lama. Draft mengikuti template terbaru; pengajuan ulang sesudah revisi memperbarui snapshot.
@@ -547,11 +547,13 @@ Database live memerlukan `supabase/04-pangkat-crud-surat-masuk.sql` (idempoten, 
 
 ## Pembaruan 28 Desember 2026 — Template Terbaru Admin TU
 
-Arsip `TEMPLATE_SURAT.rar` berisi sembilan DOCX unit Sekolah: pemberitahuan rapat dinas, upacara hari besar, IHT, permohonan pemateri IHT, lolos butuh menerima PNS, lolos butuh melepas PNS, keterangan penelitian, pernyataan menerima siswa pindah, serta SPD beserta laporan perjalanan dinas. Nama pribadi dan NIP contoh tidak dimasukkan ke seed/repo; field contoh memakai data fiktif.
+Arsip `TEMPLATE_SURAT.rar` berisi sembilan DOCX unit Sekolah: pemberitahuan rapat dinas, upacara hari besar, IHT, permohonan pemateri IHT, lolos butuh menerima PNS, lolos butuh melepas PNS, keterangan penelitian, pernyataan menerima siswa pindah, serta SPPD beserta laporan perjalanan dinas. Nama pribadi dan NIP contoh tidak dimasukkan ke seed/repo; field contoh memakai data fiktif.
 
 Kop Sekolah memakai lambang Provinsi Jawa Timur di kiri, teks Pemerintah Provinsi Jawa Timur, Dinas Pendidikan, Sekolah Menengah Atas Negeri 1 Bancar, alamat Jalan Desa Bancar-Ngampelrejo, Bancar, Tuban 62354, telepon (0356) 4161711, faksimile -, pos-el sman1.bancar@yahoo.co.id, dan laman https://sman1bancar.sch.id/. Susunan ini konsisten di wizard, Detail Surat, editor template, Perbesar HP, cetak, PDF, JPG, dan DOCX.
 
-SQL 07 dan gabungan 02–07 idempoten. Redaksi yang sudah diubah Admin tidak ditimpa, kecuali Pemberitahuan Kegiatan Internal dan Permohonan Pemateri yang masih persis bawaan lama. Surat lama snapshot redaksinya tidak berubah; kop surat lama yang dibuka/diekspor ulang mengikuti kop provinsi terbaru, sedangkan scan final lama tetap apa adanya.
+SQL 07, SQL 08, dan gabungan 02–08 idempoten. Redaksi yang sudah diubah Admin tidak ditimpa, kecuali Pemberitahuan Kegiatan Internal dan Permohonan Pemateri yang masih persis bawaan lama. Surat lama snapshot redaksinya tidak berubah; kop surat lama yang dibuka/diekspor ulang mengikuti kop provinsi terbaru, sedangkan scan final lama tetap apa adanya.
 
 
-WYSIWYG SPD: pratinjau editor/wizard/detail, cetak browser, PDF, dan JPG memakai render A4 yang sama; SPD dirender sebagai tabel formulir bernomor 1–10 dan blok identitas label–nilai sebagai tabel sejajar. DOCX memakai struktur tabel yang sama.
+Istilah resmi template perjalanan adalah **SPPD (Surat Perintah Perjalanan Dinas)**. Nama file sumber Admin TU memakai SPPD, walaupun judul internal DOCX sumber masih tertulis Surat Perjalanan Dinas (SPD); aplikasi mengikuti istilah resmi SPPD. Slug lama `surat-perjalanan-dinas` dan nilai internal `meta_style=spd` dipertahankan agar data lama tidak putus. Snapshot surat yang sudah diajukan tidak diubah; draft dan surat baru memakai SPPD.
+
+WYSIWYG SPPD: pratinjau editor/wizard/detail, cetak browser, PDF, dan JPG memakai render A4 yang sama; SPPD dirender sebagai tabel formulir bernomor 1–10 dan blok identitas label–nilai sebagai tabel sejajar. DOCX memakai struktur tabel yang sama.

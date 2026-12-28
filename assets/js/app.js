@@ -1787,7 +1787,7 @@
       + [['standar', 'Standar (Nomor, Sifat, Lampiran, Perihal)'],
         ['pemberitahuan', 'Pemberitahuan Admin TU (tanggal kanan atas, tanpa Sifat)'],
         ['judul', 'Judul di tengah + nomor'],
-        ['spd', 'SPD (Lembar ke, Kode Nomor, Nomor)']]
+        ['spd', 'SPPD (Lembar ke, Kode Nomor, Nomor)']]
         .map(([v, label]) => '<option value="' + v + '"'
           + ((t.meta_style || (t.titled ? 'judul' : 'standar')) === v ? ' selected' : '')
           + '>' + label + '</option>').join('')
