@@ -1222,7 +1222,7 @@
         row('9.', 'Pembebanan Anggaran\n' + sub([['a', 'Instansi'], ['b', 'Akun']]),
           subVal([['a', v.instansi], ['b', v.akun]])),
         row('10.', 'Keterangan lain-lain', v.keterangan)
-      ]), [427, 3233, 2364, 4072], true, 20)
+      ]), [520, 3140, 2364, 4072], true, 20)
       + docxTable([[{ text: '' }, {
         text: 'Dikeluarkan di : Bancar\nTanggal : ' + v.tanggalSurat
       }]], [5800, 4296], false, 20)
