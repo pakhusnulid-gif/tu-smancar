@@ -145,7 +145,142 @@
   }
 
   function splitParagraphs(body) {
-    return String(body || '').split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+    return String(body || '').replace(/\\r\\n|\\n|\\r/g, '\n')
+      .split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+  }
+
+  function escapeRegExp(text) {
+    return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function isSPPDTemplate(letter, template, body) {
+    const slug = (template && template.slug) || (letter && letter.template_slug) || '';
+    const name = [
+      template && template.name,
+      body && body.template_name,
+      letter && letter.subject
+    ].filter(Boolean).join(' ');
+    return slug === 'surat-perjalanan-dinas'
+      || /surat\s+(?:perintah\s+)?perjalanan\s+dinas\s*\(\s*sppd?\s*\)/i.test(name)
+      || /\bSPPD\b/.test(name);
+  }
+
+  /* Baris database lama dapat menyimpan redaksi formulir sebagai satu
+   * paragraf rapat (spasi, CR saja, atau literal \n), dan meta_style
+   * dapat tertinggal di judul/standar. Urutan label resmi dipakai untuk
+   * merekonstruksi baris tampil tanpa mengubah redaksi tersimpan atau
+   * membuang kalimat tambahan Admin di antara label yang dikenal. */
+  function reconstructOrderedMarkers(text, markers) {
+    const source = String(text || '').replace(/\\r\\n|\\n|\\r/g, '\n');
+    const found = [];
+    let cursor = 0;
+    markers.forEach((marker) => {
+      const label = typeof marker === 'string' ? marker : marker.label;
+      const colon = typeof marker === 'string' || marker.colon !== false;
+      const pattern = new RegExp(escapeRegExp(label).replace(/\s+/g, '\\s+')
+        + (colon ? '\\s*:' : '(?=\\s|$)'), 'i');
+      const match = pattern.exec(source.slice(cursor));
+      if (!match) return;
+      found.push({
+        start: cursor + match.index,
+        paragraph: !!(marker && marker.paragraph)
+      });
+      cursor += match.index + match[0].length;
+    });
+    if (found.length < Math.min(4, markers.length)) return source;
+    const lines = source.split('\n').filter((x) => x.trim()).length;
+    if (lines >= found.length) return source;
+    let out = source.slice(0, found[0].start).trim();
+    found.forEach((item, i) => {
+      const end = i + 1 < found.length ? found[i + 1].start : source.length;
+      const segment = source.slice(item.start, end).trim();
+      if (!segment) return;
+      out += (out ? (item.paragraph ? '\n\n' : '\n') : '') + segment;
+    });
+    return out;
+  }
+
+  const SPPD_MARKERS = [
+    '1. Kuasa Pengguna Anggaran',
+    '2. Nama/NIP Pegawai yang melaksanakan Perjalanan Dinas',
+    '3. Pangkat dan Golongan',
+    'Jabatan/Instansi',
+    'Tingkat Biaya Perjalanan Dinas',
+    '4. Maksud Perjalanan Dinas',
+    '5. Alat Angkutan yang dipergunakan',
+    '6. Tempat berangkat',
+    'Tempat tujuan',
+    '7. Lamanya Perjalanan Dinas',
+    'Tanggal Berangkat',
+    'Tanggal Harus Kembali/Tiba di Tempat',
+    '8. Pengikut',
+    { label: '9. Pembebanan Anggaran', colon: false },
+    'Instansi',
+    'Akun',
+    '10. Keterangan lain-lain',
+    { label: 'Dikeluarkan di', paragraph: true },
+    'Tanggal',
+    'Kuasa Pengguna Anggaran',
+    { label: 'Pengesahan berangkat/tiba', paragraph: true },
+    { label: 'Catatan lain-lain dan perhatian', paragraph: true }
+  ];
+
+  const IDENTITY_MARKERS = {
+    'lolos-butuh-menerima-pns': [
+      'Nama', 'NIP', 'Pangkat/Gol. Ruang', 'Jabatan', 'Unit Kerja',
+      { label: 'dengan ini menyatakan tidak keberatan untuk menerima Pegawai Negeri Sipil yang tersebut di bawah ini', paragraph: true },
+      'Nama', 'NIP', 'Pangkat/Gol. Ruang', 'Jabatan', 'Unit Kerja',
+      { label: 'Untuk mutasi ke SMA Negeri 1 Bancar Tuban dengan alasan', paragraph: true }
+    ],
+    'lolos-butuh-melepas-pns': [
+      'Nama', 'NIP', 'Pangkat/Gol. Ruang', 'Jabatan', 'Unit Kerja',
+      { label: 'Dengan ini menyatakan tidak keberatan untuk melepas Pegawai Negeri Sipil (PNS) yang tersebut di bawah ini', paragraph: true },
+      'Nama', 'NIP', 'Pangkat/Gol. Ruang', 'Jabatan', 'Unit Kerja',
+      { label: 'Untuk mutasi penempatan ke', paragraph: true, colon: false }
+    ],
+    'keterangan-penelitian': [
+      'Nama', 'NIP', 'Pangkat, Gol./Ruang', 'Jabatan', 'Unit Kerja',
+      { label: 'Menerangkan dengan sesungguhnya bahwa', paragraph: true },
+      'Nama', 'Tempat dan Tanggal Lahir', 'Jenis Kelamin', 'Nama Universitas',
+      'Fakultas/Prodi', 'NIM/Angkatan', 'Alamat',
+      { label: 'bahwa yang bersangkutan tersebut di atas', paragraph: true, colon: false }
+    ],
+    'pernyataan-menerima-siswa-pindah': [
+      'Nama', 'NIP', 'Pangkat/Gol. Ruang', 'Jabatan', 'Unit Kerja',
+      { label: 'dengan ini menyatakan tidak keberatan menerima kepindahan dari', paragraph: true },
+      'Nama Siswa', 'Tempat/Tanggal Lahir', 'Kelas', 'Jenis Kelamin',
+      'Asal Sekolah', 'Alamat Rumah', 'Alasan Pindah/Mutasi',
+      { label: 'sebagai siswa di SMA Negeri 1 Bancar Tuban', paragraph: true, colon: false }
+    ],
+    'laporan-perjalanan-dinas': [
+      'DASAR', 'Nomor', 'MAKSUD DAN TUJUAN', 'WAKTU PERJALANAN',
+      'NAMA PETUGAS', 'DAERAH TUJUAN/PERTEMUAN',
+      'PETUNJUK/ARAHAN YANG DIBERIKAN', 'TUJUAN', 'SARAN/TINDAKAN', 'LAIN-LAIN'
+    ]
+  };
+
+  function normalizeRenderedBody(letter, template, body) {
+    if (!body || !Array.isArray(body.paras)) return body;
+    const out = Object.assign({}, body, { paras: body.paras.slice() });
+    const slug = (template && template.slug) || (letter && letter.template_slug) || '';
+    if (isSPPDTemplate(letter, template, body)) {
+      out.meta_style = 'spd';
+      out.titled = true;
+      out.show_detail_table = false;
+      out.template_name = 'Surat Perintah Perjalanan Dinas (SPPD)';
+      out.paras = splitParagraphs(reconstructOrderedMarkers(
+        out.paras.join('\n\n'), SPPD_MARKERS));
+      return out;
+    }
+    const markers = IDENTITY_MARKERS[slug];
+    if (markers) {
+      out.meta_style = 'judul';
+      out.titled = true;
+      out.show_detail_table = false;
+      out.paras = splitParagraphs(reconstructOrderedMarkers(
+        out.paras.join('\n\n'), markers));
+    }
+    return out;
   }
 
   /* Redaksi hasil jadi dari template + isian surat. */
@@ -221,12 +356,13 @@
    * memakai template agar revisi isian langsung terlihat). */
   function bodyParagraphs(letter, template, store, forceTemplate) {
     const tpl = template || {};
+    let body;
     if (!forceTemplate && letter.status && letter.status !== 'draft') {
       const snap = parseSnapshot(letter);
-      if (snap) return snap;
+      if (snap) body = snap;
     }
-    if (tpl.body) return renderTemplateBody(letter, tpl, store);
-    return legacyBody(letter, tpl);
+    if (!body) body = tpl.body ? renderTemplateBody(letter, tpl, store) : legacyBody(letter, tpl);
+    return normalizeRenderedBody(letter, tpl, body);
   }
 
   function multilineHTML(text) {
@@ -254,7 +390,8 @@
    * - baris lanjutan nilai (mis. alasan siswa pindah) tetap
    *   menempel pada nilai terakhir. */
   function paragraphBlocks(text, metaStyle) {
-    const lines = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const lines = String(text || '').replace(/\\r\\n|\\n|\\r/g, '\n')
+      .split('\n').map((x) => x.trim()).filter(Boolean);
     if (!lines.length) return [];
     if (metaStyle === 'spd' && /^1\.\s/.test(lines[0])) {
       const rows = [];

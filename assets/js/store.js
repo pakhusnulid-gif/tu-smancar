@@ -40,6 +40,25 @@
         'yang menerbitkan Surat Perintah Perjalanan Dinas (SPPD)'
       );
     }
+    /* Baris Supabase lama dapat tertinggal di meta_style judul/standar
+     * walaupun slug/judulnya SPPD. Paksa gaya formulir SPPD saat dimuat
+     * dan disimpan; redaksi Admin tidak diubah oleh normalisasi ini. */
+    if (t.slug === 'surat-perjalanan-dinas'
+      || /surat\s+(?:perintah\s+)?perjalanan\s+dinas\s*\(\s*sppd?\s*\)/i.test(t.name || '')
+      || /\bSPPD\b/.test(t.name || '')) {
+      t.meta_style = 'spd';
+      t.titled = true;
+      t.show_detail_table = false;
+    }
+    if ([
+      'lolos-butuh-menerima-pns', 'lolos-butuh-melepas-pns',
+      'keterangan-penelitian', 'pernyataan-menerima-siswa-pindah',
+      'laporan-perjalanan-dinas'
+    ].includes(t.slug)) {
+      t.meta_style = 'judul';
+      t.titled = true;
+      t.show_detail_table = false;
+    }
     t.closing = t.closing != null ? t.closing : (m.closing || '');
     t.show_detail_table = t.show_detail_table != null ? !!t.show_detail_table
       : m.show_detail_table !== false;
