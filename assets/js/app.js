@@ -1605,6 +1605,72 @@
       return '<span class="unit-chip">' + esc(unit ? unit.name.toUpperCase() : u.toUpperCase()) + '</span>';
     }).join(' ');
   }
+  function templateMetaStyleLabel(t) {
+    const style = t.meta_style || (t.titled ? 'judul' : 'standar');
+    return {
+      standar: 'Meta standar',
+      pemberitahuan: 'Meta pemberitahuan',
+      judul: 'Judul di tengah',
+      spd: 'Meta SPPD'
+    }[style] || 'Meta standar';
+  }
+  function templateSummaryLine(t) {
+    const fieldCount = (t.fields || []).length;
+    const attachment = { wajib: 'wajib', pilihan: 'pilihan', tidak: 'tidak ada' }[t.participants_mode] || 'pilihan';
+    return fieldCount + ' field khusus · Lampiran: ' + attachment + ' · ' + templateMetaStyleLabel(t);
+  }
+  function templateFieldGroups(t) {
+    const fields = (t.fields || []).map((f, index) => Object.assign({ _index: index + 1 }, f));
+    if (t.slug === 'surat-perjalanan-dinas') {
+      const isApproval = (f) => /^(pengesahan|pemeriksaan_perjalanan|catatan_pengesahan)/.test(f.key || '');
+      return [
+        { title: 'Data perjalanan', fields: fields.filter((f) => !isApproval(f)) },
+        { title: 'Pengesahan dan catatan', fields: fields.filter(isApproval) }
+      ].filter((g) => g.fields.length);
+    }
+    return [
+      { title: 'Field wajib', fields: fields.filter((f) => f.required) },
+      { title: 'Field pilihan', fields: fields.filter((f) => !f.required) }
+    ].filter((g) => g.fields.length);
+  }
+  function openTemplateFields(slug) {
+    const t = Store.templateBySlug(slug);
+    if (!t) { toast('Template tidak ditemukan.', true); return; }
+    const typeLabels = {
+      text: 'Teks pendek', textarea: 'Teks panjang', date: 'Tanggal',
+      select: 'Pilihan', list: 'Daftar bernomor'
+    };
+    const groups = templateFieldGroups(t);
+    const root = $('#modal-root');
+    root.innerHTML = '<div class="modal-scrim"><div class="modal modal-wide template-fields-modal" role="dialog" aria-modal="true" aria-label="Daftar field template">'
+      + '<div class="template-fields-head"><div>'
+      + '<div>' + templateUnitChips(t)
+      + (t.code ? ' <span class="unit-chip">Kode ' + esc(t.code) + '</span>' : '') + '</div>'
+      + '<h2>' + esc(t.name) + '</h2>'
+      + '<p class="muted">' + esc(t.description || 'Tidak ada deskripsi.') + '</p>'
+      + '<p class="template-summary-line">' + esc(templateSummaryLine(t)) + '</p>'
+      + '</div><button class="btn btn-outline btn-sm template-fields-close" data-template-fields-close aria-label="Tutup daftar field">×</button></div>'
+      + (groups.length ? groups.map((g) =>
+        '<section class="template-field-group"><h3>' + esc(g.title)
+        + ' <span>' + g.fields.length + ' field</span></h3><ol class="template-field-list">'
+        + g.fields.map((f) => '<li><span class="template-field-number">' + f._index + '</span>'
+          + '<span class="template-field-main"><strong>' + esc(f.label) + '</strong>'
+          + '<small>' + esc(typeLabels[f.type] || f.type || 'Teks pendek') + ' · '
+          + (f.required ? 'Wajib' : 'Pilihan') + '</small></span></li>').join('')
+        + '</ol></section>').join('')
+        : '<div class="empty"><span class="big">▧</span>Template ini tidak mempunyai field khusus.</div>')
+      + '<div class="modal-actions"><button class="btn btn-blue" data-template-fields-close>Tutup</button></div>'
+      + '</div></div>';
+    const close = () => { closeModal(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    $$('[data-template-fields-close]', root).forEach((b) => b.addEventListener('click', close));
+    $('.modal-scrim', root).addEventListener('click', (e) => {
+      if (e.target.classList.contains('modal-scrim')) close();
+    });
+    document.addEventListener('keydown', onKey);
+    const closeBtn = $('.template-fields-close', root);
+    if (closeBtn) closeBtn.focus();
+  }
   function viewTemplates() {
     if (!isAdmin()) {
       const list = Store.activeTemplates();
@@ -1615,7 +1681,8 @@
           '<button class="choice" data-use-template="' + esc(t.slug) + '">'
           + '<div>' + templateUnitChips(t) + '</div>'
           + '<div class="t" style="margin-top:8px">' + esc(t.name) + '</div>'
-          + '<div class="d">' + esc(t.description || '') + '</div>'
+          + '<div class="d template-description">' + esc(t.description || '') + '</div>'
+          + '<div class="d template-summary-line">' + esc(templateSummaryLine(t)) + '</div>'
           + (t.participants_mode === 'wajib' ? '<div class="d"><strong>Wajib lampiran daftar nama</strong></div>' : '')
           + '</button>').join('')
         + '</div>';
@@ -1627,7 +1694,7 @@
       + '<button class="btn btn-gold" data-action="template-add">＋ Tambah Template</button></div>'
       + '<div class="letter-list">'
       + Store.state.templates.map((t) =>
-        '<div class="letter-card' + (t.is_active === false ? ' card-inactive' : '') + '"><div class="main">'
+        '<div class="letter-card template-card' + (t.is_active === false ? ' card-inactive' : '') + '"><div class="main">'
         + '<div>' + templateUnitChips(t) + ' '
         + (t.is_active === false
           ? '<span class="badge b-batal">Nonaktif</span>'
@@ -1635,12 +1702,11 @@
         + (t.code ? ' <span class="unit-chip">Kode ' + esc(t.code) + '</span>' : '')
         + '</div>'
         + '<div class="letter-subject">' + esc(t.name) + '</div>'
-        + '<div class="letter-meta-line">' + esc(t.description || '')
-        + '<br>Field khusus: ' + ((t.fields || []).length
-          ? t.fields.map((f) => esc(f.label)).join(', ') : 'tidak ada')
-        + ' · Lampiran: ' + esc({ wajib: 'wajib', pilihan: 'pilihan', tidak: 'tidak ada' }[t.participants_mode] || 'pilihan')
-        + '</div></div>'
+        + '<div class="letter-meta-line template-description">' + esc(t.description || '') + '</div>'
+        + '<div class="template-summary-line">' + esc(templateSummaryLine(t)) + '</div>'
+        + '</div>'
         + '<div class="letter-actions">'
+        + '<button class="btn btn-outline btn-sm" data-template-fields="' + esc(t.slug) + '">Lihat field</button>'
         + (t.is_active !== false
           ? '<button class="btn btn-outline btn-sm" data-use-template="' + esc(t.slug) + '">Pakai</button>' : '')
         + '<button class="btn btn-gold btn-sm" data-template-edit="' + esc(t.slug) + '">Ubah Redaksi</button>'
@@ -1987,6 +2053,8 @@
   function bindTemplates(root) {
     const add = $('[data-action="template-add"]', root);
     if (add) add.addEventListener('click', () => openTemplateEditor(null, false));
+    $$('[data-template-fields]', root).forEach((b) =>
+      b.addEventListener('click', () => openTemplateFields(b.dataset.templateFields)));
     $$('[data-template-edit]', root).forEach((b) =>
       b.addEventListener('click', () => openTemplateEditor(b.dataset.templateEdit, false)));
     $$('[data-template-duplicate]', root).forEach((b) =>

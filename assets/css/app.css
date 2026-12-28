@@ -593,6 +593,39 @@ div.field .hint{font-weight:400;color:var(--muted);font-size:12.5px}
 .ket-list{margin:0;padding-left:20px}
 .ket-list li{margin:1px 0}
 .card-inactive{opacity:.62}
+/* kartu daftar template: deskripsi dan meta ringkas, field lengkap di modal */
+.template-card{align-items:center}
+.template-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  line-clamp:2;overflow:hidden;line-height:1.45}
+.template-summary-line{color:var(--blue-700);font-size:12.5px;font-weight:700;
+  margin-top:5px;line-height:1.45}
+.template-fields-modal{padding:22px}
+.template-fields-head{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;
+  border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:16px}
+.template-fields-head h2{margin:8px 0 4px;color:var(--blue-900);font-size:21px;line-height:1.25}
+.template-fields-head p{margin:0;line-height:1.5}
+.template-fields-close{flex:0 0 auto;width:42px;height:42px;padding:0;font-size:24px;line-height:1}
+.template-field-group{margin-top:18px}
+.template-field-group:first-of-type{margin-top:0}
+.template-field-group h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;
+  color:var(--blue-900);font-size:15px}
+.template-field-group h3 span{color:var(--muted);font-size:12px;font-weight:700}
+.template-field-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+  list-style:none;margin:0;padding:0}
+.template-field-list li{display:flex;gap:10px;align-items:flex-start;background:#fff;
+  border:1px solid var(--line);border-radius:11px;padding:10px 12px;min-width:0}
+.template-field-number{display:grid;place-items:center;flex:0 0 auto;width:27px;height:27px;
+  border-radius:50%;background:var(--cream);border:1px solid var(--line);
+  color:var(--blue-900);font-size:12px;font-weight:800}
+.template-field-main{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.35}
+.template-field-main strong{color:var(--ink);font-size:13.5px;overflow-wrap:anywhere}
+.template-field-main small{color:var(--muted);font-size:12px}
+@media (max-width:760px){
+  .template-card{align-items:stretch}
+  .template-fields-modal{padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+  .template-fields-head h2{font-size:19px}
+  .template-field-list{grid-template-columns:1fr}
+}
 .template-editor-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
   gap:16px;align-items:start}
 .template-preview-col{position:sticky;top:76px;min-width:0}
