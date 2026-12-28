@@ -552,3 +552,6 @@ Arsip `TEMPLATE_SURAT.rar` berisi sembilan DOCX unit Sekolah: pemberitahuan rapa
 Kop Sekolah memakai lambang Provinsi Jawa Timur di kiri, teks Pemerintah Provinsi Jawa Timur, Dinas Pendidikan, Sekolah Menengah Atas Negeri 1 Bancar, alamat Jalan Desa Bancar-Ngampelrejo, Bancar, Tuban 62354, telepon (0356) 4161711, faksimile -, pos-el sman1.bancar@yahoo.co.id, dan laman https://sman1bancar.sch.id/. Susunan ini konsisten di wizard, Detail Surat, editor template, Perbesar HP, cetak, PDF, JPG, dan DOCX.
 
 SQL 07 dan gabungan 02–07 idempoten. Redaksi yang sudah diubah Admin tidak ditimpa, kecuali Pemberitahuan Kegiatan Internal dan Permohonan Pemateri yang masih persis bawaan lama. Surat lama snapshot redaksinya tidak berubah; kop surat lama yang dibuka/diekspor ulang mengikuti kop provinsi terbaru, sedangkan scan final lama tetap apa adanya.
+
+
+WYSIWYG SPD: pratinjau editor/wizard/detail, cetak browser, PDF, dan JPG memakai render A4 yang sama; SPD dirender sebagai tabel formulir bernomor 1–10 dan blok identitas label–nilai sebagai tabel sejajar. DOCX memakai struktur tabel yang sama.

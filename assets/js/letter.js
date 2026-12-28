@@ -236,17 +236,117 @@
   /* Paragraf identitas berbentuk "Label : nilai" beberapa baris
    * dirender sebagai tabel rapi seperti template Admin TU. Paragraf
    * lain tetap paragraf biasa dengan baris baru dipertahankan. */
-  function paragraphHTML(text) {
+  /* Pecah satu baris "Label : nilai". Label boleh panjang seperti
+   * "Nama/NIP Pegawai yang melaksanakan Perjalanan Dinas"; kalimat
+   * penjelasan panjang (catatan SPD) bukan label. */
+  function parseLabelLine(line) {
+    const at = String(line || '').indexOf(':');
+    if (at < 2) return null;
+    const label = line.slice(0, at).trim();
+    if (label.length > 92 || /[.!?]$/.test(label)) return null;
+    return { label, value: line.slice(at + 1).trim() };
+  }
+
+  /* Struktur paragraf untuk render HTML dan DOCX yang sama:
+   * - SPD bernomor 1-10 menjadi tabel formulir resmi;
+   * - rangkaian Label : nilai menjadi tabel identitas sejajar,
+   *   walaupun didahului/diakhiri kalimat pengantar;
+   * - baris lanjutan nilai (mis. alasan siswa pindah) tetap
+   *   menempel pada nilai terakhir. */
+  function paragraphBlocks(text, metaStyle) {
     const lines = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean);
-    const identity = lines.length > 1 && lines.every((line) => /^[^:]{2,70}\s:\s?.*/.test(line));
-    if (identity) {
-      return '<table class="identity-table"><tbody>' + lines.map((line) => {
-        const at = line.indexOf(':');
-        return '<tr><td>' + esc(line.slice(0, at).trim()) + '</td><td>:</td><td>'
-          + esc(line.slice(at + 1).trim()) + '</td></tr>';
-      }).join('') + '</tbody></table>';
+    if (!lines.length) return [];
+    if (metaStyle === 'spd' && /^1\.\s/.test(lines[0])) {
+      const rows = [];
+      let current = null;
+      lines.forEach((line) => {
+        const numbered = line.match(/^(\d+)\.\s*(.*)$/);
+        if (numbered) {
+          current = { number: numbered[1] + '.', entries: [] };
+          rows.push(current);
+          const parsed = parseLabelLine(numbered[2]);
+          current.entries.push(parsed
+            ? { label: parsed.label, value: parsed.value, sub: false }
+            : { label: numbered[2].trim(), value: '', sub: false });
+          return;
+        }
+        const parsed = parseLabelLine(line);
+        if (current && parsed) {
+          current.entries.push({ label: parsed.label, value: parsed.value, sub: true });
+        } else if (current && current.entries.length) {
+          const last = current.entries[current.entries.length - 1];
+          last.value = (last.value ? last.value + '\n' : '') + line;
+        }
+      });
+      return [{ type: 'spd', rows }];
     }
-    return '<p>' + multilineHTML(text) + '</p>';
+    const blocks = [];
+    let identity = null;
+    const flushIdentity = () => {
+      if (identity && identity.length) blocks.push({ type: 'identity', rows: identity });
+      identity = null;
+    };
+    lines.forEach((line) => {
+      const parsed = parseLabelLine(line);
+      if (parsed && !parsed.value
+        && /^(Yang bertanda tangan|Menerangkan dengan|Dengan ini menyatakan)/i.test(parsed.label)) {
+        flushIdentity();
+        blocks.push({ type: 'p', text: line });
+        return;
+      }
+      if (parsed) {
+        if (!identity) identity = [];
+        identity.push(parsed);
+        return;
+      }
+      if (identity && identity.length && /^[-•]/.test(line)) {
+        const last = identity[identity.length - 1];
+        last.value = (last.value ? last.value + '\n' : '') + line;
+        return;
+      }
+      flushIdentity();
+      blocks.push({ type: 'p', text: line });
+    });
+    flushIdentity();
+    /* Satu baris label saja bukan blok identitas, kecuali judul
+     * pengesahan SPD yang nilainya menyusul di baris berikutnya. */
+    return blocks.map((block) => {
+      if (block.type === 'identity' && block.rows.length === 1
+        && !/^Pengesahan/i.test(block.rows[0].label)) {
+        return { type: 'p', text: block.rows[0].label + ' : ' + block.rows[0].value };
+      }
+      return block;
+    });
+  }
+
+  function paragraphHTML(text, metaStyle) {
+    return paragraphBlocks(text, metaStyle).map((block) => {
+      if (block.type === 'spd') {
+        return '<table class="spd-table"><colgroup><col class="spd-col-no">'
+          + '<col class="spd-col-label"><col></colgroup><tbody>'
+          + block.rows.map((row) => row.entries.map((entry, i) => {
+            const number = i === 0
+              ? '<td class="spd-no" rowspan="' + row.entries.length + '">' + esc(row.number) + '</td>'
+              : '';
+            const followerHead = row.number === '8.' && i === 0
+              ? '<div class="spd-follower-head"><span>Nama</span><span>Tanggal Lahir</span>'
+                + '<span>Keterangan</span></div>'
+              : '';
+            return '<tr>' + number
+              + '<td class="spd-label' + (entry.sub ? ' spd-sub' : '') + '">'
+              + esc(entry.label) + '</td>'
+              + '<td class="spd-value">' + followerHead + multilineHTML(entry.value) + '</td></tr>';
+          }).join('')).join('')
+          + '</tbody></table>';
+      }
+      if (block.type === 'identity') {
+        return '<table class="identity-table"><tbody>' + block.rows.map((row) =>
+          '<tr><td>' + esc(row.label) + '</td><td>:</td><td>'
+          + multilineHTML(row.value) + '</td></tr>').join('')
+          + '</tbody></table>';
+      }
+      return '<p>' + multilineHTML(block.text) + '</p>';
+    }).join('');
   }
 
   function previewHTML(letter, store, opts) {
@@ -379,9 +479,9 @@
         + '</tbody></table>' + signBlock + '</div>';
     }
 
-    return '<article class="a4">' + head + meta
+    return '<article class="a4' + (body.meta_style === 'spd' ? ' a4-spd' : '') + '">' + head + meta
       + (body.opening ? '<p>' + esc(body.opening) + '</p>' : '')
-      + body.paras.map((p) => paragraphHTML(p)).join('')
+      + body.paras.map((p) => paragraphHTML(p, body.meta_style)).join('')
       + eventTable
       + (body.closing ? '<p>' + esc(body.closing) + '</p>' : '')
       + signBlock + lampiranPage + '</article>';
@@ -637,26 +737,88 @@
     const o = opts || {};
     const bold = o.bold || /^[A-Z][A-Z /()]{8,}$/.test(String(line).trim());
     const size = o.size || 22; // half-points: 11 pt
+    const runs = String(line == null ? '' : line).split('\n').map((part, i) =>
+      (i ? '<w:r><w:br/></w:r>' : '')
+      + '<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="' + size + '"/>'
+      + (bold ? '<w:b/>' : '') + (o.underline ? '<w:u w:val="single"/>' : '')
+      + '</w:rPr><w:t xml:space="preserve">' + esc(part) + '</w:t></w:r>').join('');
     return '<w:p><w:pPr>'
       + (o.align ? '<w:jc w:val="' + o.align + '"/>' : '')
-      + '<w:spacing w:after="' + (o.after == null ? 60 : o.after) + '"/></w:pPr><w:r>'
-      + '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="' + size + '"/>'
-      + (bold ? '<w:b/>' : '') + '</w:rPr>'
-      + '<w:t xml:space="preserve">' + esc(line) + '</w:t></w:r></w:p>';
+      + (o.indent ? '<w:ind w:left="' + o.indent + '"/>' : '')
+      +  '<w:spacing w:after="' + (o.after == null ? 60 : o.after) + '" w:line="' + (o.line || 300) + '" w:lineRule="auto"/></w:pPr>'
+      + runs + '</w:p>';
+  }
+
+  function docxTable(rows, widths, borders, fontSize) {
+    const border = borders
+      ? '<w:tblBorders><w:top w:val="single" w:sz="6" w:color="333333"/>'
+        + '<w:left w:val="single" w:sz="6" w:color="333333"/>'
+        + '<w:bottom w:val="single" w:sz="6" w:color="333333"/>'
+        + '<w:right w:val="single" w:sz="6" w:color="333333"/>'
+        + '<w:insideH w:val="single" w:sz="6" w:color="333333"/>'
+        + '<w:insideV w:val="single" w:sz="6" w:color="333333"/></w:tblBorders>'
+      : '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/>'
+        + '<w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>';
+    return '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>' + border
+      + '<w:tblCellMar><w:top w:w="25" w:type="dxa"/><w:left w:w="100" w:type="dxa"/>'
+      + '<w:bottom w:w="25" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>'
+      + '<w:tblGrid>' + widths.map((w) => '<w:gridCol w:w="' + w + '"/>').join('') + '</w:tblGrid>'
+      + rows.map((row) => '<w:tr>' + row.map((cell, i) =>
+        '<w:tc><w:tcPr><w:tcW w:w="' + widths[cell.col == null ? i : cell.col] + '" w:type="dxa"/>'
+        + (cell.rowspan ? '<w:vMerge w:val="restart"/>' : '')
+        + (cell.vmerge ? '<w:vMerge/>' : '')
+        + '<w:vAlign w:val="top"/></w:tcPr>'
+        + docxParagraph(cell.text || '', {
+          bold: cell.bold, align: cell.align, after: 0,
+          indent: cell.sub ? 260 : 0, size: cell.size || fontSize || 22, line: fontSize ? 275 : 300
+        }) + '</w:tc>').join('') + '</w:tr>').join('')
+      + '</w:tbl>' + (fontSize ? docxParagraph('', { after: 0, size: 2, line: 1 }) : docxParagraph('', { after: 80 }));
+  }
+
+  function docxBlocks(text, metaStyle) {
+    const spd = metaStyle === 'spd';
+    const size = spd ? 20 : 22;
+    return paragraphBlocks(text, metaStyle).map((block) => {
+      if (block.type === 'spd') {
+        const rows = [];
+        block.rows.forEach((row) => {
+          row.entries.forEach((entry, i) => {
+            const follower = row.number === '8.' && i === 0
+              ? 'Nama | Tanggal Lahir | Keterangan\n' : '';
+            rows.push([
+              i === 0 ? { text: row.number, align: 'center', rowspan: row.entries.length > 1 }
+                : { text: '', vmerge: true },
+              { text: entry.label, sub: entry.sub },
+              { text: follower + entry.value }
+            ]);
+          });
+        });
+        return docxTable(rows, [560, 4100, 5436], true, size);
+      }
+      if (block.type === 'identity') {
+        return docxTable(block.rows.map((row) => [
+          { text: row.label }, { text: ':' }, { text: row.value }
+        ]), spd ? [3700, 250, 6146] : [3400, 250, 5550], false, size);
+      }
+      return docxParagraph(block.text, { align: 'both', after: spd ? 50 : 120, size, line: spd ? 275 : 300 });
+    }).join('');
   }
 
   async function docxBlob(letter, store, opts) {
     const unit = store.unitBySlug(letter.unit_slug) || D.UNITS[0];
     const lh = unit.letterhead || { lines: [], address: '', contact: '' };
+    const template = store.templateBySlug(letter.template_slug) || {};
+    const body = bodyParagraphs(letter, template, store, opts && opts.forceTemplate);
+    const spdDocx = body.meta_style === 'spd';
     const logoBytes = await kopLogoPngBytes(letter, store);
     const kopLines = [];
     (lh.lines || []).forEach((line, i) => kopLines.push({
-      text: line, bold: i === lh.lines.length - 1, size: i === 0 ? 28 : 30
+      text: line, bold: i === lh.lines.length - 1, size: spdDocx ? (i === 0 ? 26 : 28) : (i === 0 ? 28 : 30)
     }));
-    if (lh.address) lh.address.split('\n').forEach((line) => kopLines.push({ text: line, size: 22 }));
-    if (lh.contact) lh.contact.split('\n').forEach((line) => kopLines.push({ text: line, size: 22 }));
+    if (lh.address) lh.address.split('\n').forEach((line) => kopLines.push({ text: line, size: spdDocx ? 20 : 22 }));
+    if (lh.contact) lh.contact.split('\n').forEach((line) => kopLines.push({ text: line, size: spdDocx ? 20 : 22 }));
     const kopText = kopLines.map((line) => docxParagraph(line.text, {
-      align: 'center', bold: line.bold, size: line.size, after: 0
+      align: 'center', bold: line.bold, size: line.size, after: 0, line: spdDocx ? 275 : 300
     })).join('');
     let kopXml;
     if (logoBytes) {
@@ -685,20 +847,105 @@
       kopXml = kopText;
     }
     kopXml += '<w:p><w:pPr><w:pBdr><w:bottom w:val="double" w:sz="12" w:space="1" w:color="111111"/></w:pBdr>'
-      + '<w:spacing w:after="180"/></w:pPr></w:p>';
+      + '<w:spacing w:after="' + (spdDocx ? 100 : 180) + '"/></w:pPr></w:p>';
 
-    const allLines = plainText(letter, store, opts).split('\n');
-    const kopLineCount = kopLines.length;
-    const bodyLines = allLines.slice(kopLineCount);
-    while (bodyLines.length && bodyLines[0] === '') bodyLines.shift();
-    const paras = bodyLines.map((line) => docxParagraph(line)).join('');
+    /* DOCX memakai struktur blok yang sama dengan pratinjau HTML:
+     * tabel SPD dan tabel identitas tidak diratakan jadi paragraf. */
+    const lampiran = (letter.form_data && letter.form_data.lampiran_teks)
+      || (letter.participants && letter.participants.length ? '1 (satu) berkas' : '-');
+    let paras = '';
+    if (body.meta_style === 'spd') {
+      paras += docxParagraph('Lembar ke: ' + ((letter.form_data && letter.form_data.lembar_ke) || '1'), { align: 'right', after: 0, size: 20, line: 285 });
+      paras += docxParagraph('Kode Nomor: ' + (letter.classification_code || '400.3.10'), { align: 'right', after: 0, size: 20, line: 285 });
+      paras += docxParagraph('Nomor: ' + (letter.number_full || '— (terkunci saat diajukan)'), { align: 'right', after: 100, size: 20, line: 285 });
+      paras += docxParagraph((body.template_name || template.name || letter.subject).toUpperCase(),
+        { align: 'center', bold: true, underline: true, size: 25, after: 110 });
+    } else if (body.titled || body.meta_style === 'judul') {
+      paras += docxParagraph((body.template_name || template.name || letter.subject).toUpperCase(),
+        { align: 'center', bold: true, underline: true, size: 26, after: 80 });
+      paras += docxParagraph('Nomor: ' + (letter.number_full || '— (terkunci saat diajukan)'),
+        { align: 'center', after: 180 });
+    } else if (body.meta_style === 'pemberitahuan') {
+      paras += docxParagraph('Bancar, ' + fmtDateShort(letter.letter_date), { align: 'right', after: 100 });
+      paras += docxTable([
+        [{ text: 'Nomor' }, { text: ':' }, { text: letter.number_full || '— (terkunci saat diajukan)' }],
+        [{ text: 'Lampiran' }, { text: ':' }, { text: lampiran }],
+        [{ text: body.meta_label || 'Perihal' }, { text: ':' }, { text: letter.subject || '-' }]
+      ], [1700, 250, 7250], false);
+      paras += docxParagraph('Yth.\n' + (letter.recipient_name || 'Bapak/Ibu Penerima')
+        + '\ndi\n    ' + ((letter.form_data && letter.form_data.tempat_penerima) || 'tempat'), { after: 160 });
+    } else {
+      paras += docxTable([
+        [{ text: 'Nomor' }, { text: ':' }, { text: letter.number_full || '— (terkunci saat diajukan)' },
+          { text: 'Bancar, ' + fmtDateShort(letter.letter_date), align: 'right' }],
+        [{ text: 'Sifat' }, { text: ':' }, { text: D.SIFAT[body.sifat] || body.sifat || 'Penting' }, { text: '' }],
+        [{ text: 'Lampiran' }, { text: ':' }, { text: lampiran }, { text: '' }],
+        [{ text: body.meta_label || 'Perihal' }, { text: ':' },
+          { text: letter.subject || '-', bold: true }, { text: '' }]
+      ], [1700, 250, 4550, 2700], false);
+      paras += docxParagraph('Yth.\n' + (letter.recipient_name || 'Bapak/Ibu Penerima')
+        + '\ndi\n    ' + ((letter.form_data && letter.form_data.tempat_penerima) || 'tempat'), { after: 160 });
+    }
+    if (body.opening) paras += docxParagraph(body.opening, { after: 120 });
+    paras += body.paras.map((para) => docxBlocks(para, body.meta_style)).join('');
+    if (body.show_detail_table && letter.event_start) {
+      const ket = body.keterangan || keteranganList(letter);
+      const rows = [
+        ['hari/tanggal', fmtDate(letter.event_start)],
+        ['waktu', fmtTime(letter.event_start).replace('Pukul ', '')
+          + (letter.event_end ? ' s.d. ' + fmtTime(letter.event_end).replace('Pukul ', '') : ' s.d. selesai')],
+        ['tempat', letter.location || '-'],
+        ['acara', body.activity || (letter.form_data || {}).activity || letter.subject || '-']
+      ];
+      if (ket.length) rows.push(['keterangan', ket.map((k, i) => (ket.length > 1 ? (i + 1) + '. ' : '') + k).join('\n')]);
+      (body.list_rows || []).forEach((r) => rows.push([r.label.toLowerCase(),
+        r.items.map((k, i) => (r.items.length > 1 ? (i + 1) + '. ' : '') + k).join('\n')]));
+      paras += docxTable(rows.map((r) => [{ text: r[0] }, { text: ':' }, { text: r[1] }]),
+        [1900, 250, 7050], false);
+    }
+    if (body.closing) paras += docxParagraph(body.closing, { align: 'both', after: 160 });
+    if (body.signatory_mode !== 'none') {
+      const signatories = store.signatoriesOf(letter.unit_slug);
+      const signText = (signatory) => [
+        signatories.length === 1 && body.meta_style !== 'pemberitahuan'
+          ? 'Bancar, ' + fmtDateShort(letter.letter_date) : '',
+        signatory.position_label + ',', '', '', body.meta_style === 'spd' ? null : '',
+        signatory.person_name || '(nama penandatangan)',
+        rankOf(signatory),
+        cleanNip(signatory.nip) ? 'NIP. ' + cleanNip(signatory.nip) : ''
+      ].filter((x, i) => x !== null && (x || i >= 2)).join('\n');
+      if (signatories.length > 1) {
+        paras += docxTable([signatories.map((signatory) => ({ text: signText(signatory) }))],
+          signatories.map(() => Math.floor(9200 / signatories.length)), false, spdDocx ? 20 : null);
+      } else if (signatories.length === 1) {
+        paras += docxTable([[{ text: '' }, { text: signText(signatories[0]) }]],
+          [5000, 4200], false, spdDocx ? 20 : null);
+      }
+    }
+    if (letter.participants && letter.participants.length) {
+      paras += docxParagraph('Lampiran', { bold: true, after: 120 });
+      paras += docxParagraph('DAFTAR NAMA PESERTA/PETUGAS',
+        { align: 'center', bold: true, underline: true, size: 26, after: 80 });
+      paras += docxParagraph((letter.subject || '').toUpperCase(), { align: 'center', after: 160 });
+      paras += docxTable([
+        [{ text: 'NO.', bold: true, align: 'center' }, { text: 'NAMA', bold: true, align: 'center' },
+          { text: 'KELAS/JABATAN', bold: true, align: 'center' }, { text: 'PERAN', bold: true, align: 'center' }]
+      ].concat(letter.participants.map((participant, i) => [
+        { text: (i + 1) + '.', align: 'center' },
+        { text: participant.full_name },
+        { text: participant.class_or_position || '-' },
+        { text: participant.organization_role || '-' }
+      ])), [700, 3400, 2700, 2400], true);
+    }
     const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
       + 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
       + 'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>'
       + kopXml + paras
       + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
-      + '<w:pgMar w:top="850" w:right="1134" w:bottom="1134" w:left="1417"/></w:sectPr>'
+      + (body.meta_style === 'spd'
+        ? '<w:pgMar w:top="300" w:right="850" w:bottom="100" w:left="960"/></w:sectPr>'
+        : '<w:pgMar w:top="850" w:right="1134" w:bottom="1134" w:left="1417"/></w:sectPr>')
       + '</w:body></w:document>';
     const files = [
       { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>' },

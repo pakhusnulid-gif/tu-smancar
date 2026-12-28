@@ -122,3 +122,6 @@ supabase/                   Skema database MVP dan penjelasannya
 - Konfirmasi resmi tetap dilakukan di aplikasi agar tercatat; WhatsApp hanya sarana pemberitahuan.
 - Surat lama yang sudah diajukan snapshot redaksinya tidak berubah. Kop adalah identitas unit saat surat dirender, jadi surat lama yang dibuka atau diekspor ulang memakai kop provinsi terbaru; scan final lama tidak berubah
 - Pratinjau surat A4 di HP tampil full selebar layar (diskalakan proporsional, tanpa terpotong kanan) dengan tombol Perbesar layar penuh berzoom Pas Layar/−/＋ dan Tutup; ekspor PDF/JPG/cetak tetap A4 penuh.
+
+
+WYSIWYG SPD: pratinjau editor/wizard/detail, cetak browser, PDF, dan JPG memakai render A4 yang sama; SPD dirender sebagai tabel formulir bernomor 1–10 dan blok identitas label–nilai sebagai tabel sejajar. DOCX memakai struktur tabel yang sama.
