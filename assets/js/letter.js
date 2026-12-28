@@ -265,6 +265,7 @@
     const slug = (template && template.slug) || (letter && letter.template_slug) || '';
     if (isSPPDTemplate(letter, template, body)) {
       out.meta_style = 'spd';
+      out.signatory_mode = 'none';
       out.titled = true;
       out.show_detail_table = false;
       out.template_name = 'Surat Perintah Perjalanan Dinas (SPPD)';
@@ -486,6 +487,223 @@
     }).join('');
   }
 
+
+  /* ---------- format persis SPPD & Laporan client ---------- */
+  function isLaporanTemplate(letter, template) {
+    return ((template && template.slug) || (letter && letter.template_slug) || '')
+      === 'laporan-perjalanan-dinas';
+  }
+  function bodyEntryMap(body) {
+    const map = {};
+    (body.paras || []).join('\n').split('\n').forEach((line) => {
+      const parsed = parseLabelLine(line.trim());
+      if (parsed && !(parsed.label in map)) map[parsed.label.toLowerCase()] = parsed.value;
+    });
+    return map;
+  }
+  function formText(letter, key) {
+    const v = (letter.form_data || {})[key];
+    return v == null ? '' : String(v).trim();
+  }
+  function dateFieldText(letter, key) {
+    const v = formText(letter, key);
+    return v ? fmtDateShort(v) : '';
+  }
+  function sppdValues(letter, template, store, body) {
+    const map = bodyEntryMap(body);
+    const signatory = (store.signatoriesOf(letter.unit_slug) || [])[0] || {};
+    const pick = (key, labels, fallback) => formText(letter, key)
+      || labels.map((x) => map[x.toLowerCase()]).find(Boolean) || fallback || '';
+    const kuasa = pick('kuasa_pengguna_anggaran', ['1. Kuasa Pengguna Anggaran', 'Kuasa Pengguna Anggaran'],
+      signatory.person_name || '');
+    const kuasaNip = cleanNip(pick('kuasa_pengguna_anggaran_nip', ['NIP'], signatory.nip || ''));
+    const tempatBerangkat = pick('tempat_berangkat', ['Tempat berangkat'], 'SMA Negeri 1 Bancar - Kab. Tuban');
+    const tempatTujuan = pick('tempat_tujuan', ['Tempat tujuan']);
+    const tglBerangkat = dateFieldText(letter, 'tanggal_berangkat')
+      || map['tanggal berangkat'] || fmtDateShort(letter.letter_date);
+    const tglKembali = dateFieldText(letter, 'tanggal_kembali')
+      || map['tanggal harus kembali/tiba di tempat'] || tglBerangkat;
+    const cell = (key, lines) => formText(letter, key) || lines.join('\n');
+    return {
+      kuasa, kuasaNip,
+      pegawai: pick('pegawai_nama_nip', ['2. Nama/NIP Pegawai yang melaksanakan Perjalanan Dinas']),
+      pangkat: pick('pegawai_pangkat', ['3. Pangkat dan Golongan', 'Pangkat dan Golongan'], '--'),
+      jabatan: pick('pegawai_jabatan_instansi', ['Jabatan/Instansi']),
+      tingkat: pick('tingkat_biaya', ['Tingkat Biaya Perjalanan Dinas'], '......-............'),
+      maksud: pick('maksud_perjalanan', ['4. Maksud Perjalanan Dinas']),
+      alat: pick('alat_angkutan', ['5. Alat Angkutan yang dipergunakan']),
+      tempatBerangkat, tempatTujuan,
+      lama: pick('lama_perjalanan', ['7. Lamanya Perjalanan Dinas']),
+      tglBerangkat, tglKembali,
+      pengikut: pick('pengikut', ['8. Pengikut']),
+      instansi: pick('pembebanan_instansi', ['Instansi'], 'SMA Negeri 1 Bancar'),
+      akun: pick('pembebanan_akun', ['Akun']),
+      keterangan: pick('keterangan_lain', ['10. Keterangan lain-lain']),
+      tanggalSurat: fmtDateShort(letter.letter_date),
+      p1: cell('pengesahan_1', [
+        'Berangkat dari : ' + tempatBerangkat.replace(/\s*-\s*Kab\. Tuban$/i, ''),
+        '(Tempat Kedudukan) :', 'Ke : ' + tempatTujuan,
+        'Pada Tanggal : ' + tglBerangkat, 'Kepala : SMA Negeri 1 Bancar Tuban',
+        'Nama : ' + kuasa, 'NIP : ' + kuasaNip]),
+      p2k: cell('pengesahan_2_kiri', [
+        'Tiba di : ' + tempatTujuan, 'Pada Tanggal : ' + tglBerangkat,
+        'Kepala :', 'Nama :', 'NIP :']),
+      p2r: cell('pengesahan_2_kanan', [
+        'Berangkat dari : ' + tempatTujuan, 'Ke : SMA Negeri 1 Bancar Tuban',
+        'Pada Tanggal : ' + tglKembali, 'Kepala :', 'Nama :', 'NIP :']),
+      p3k: formText(letter, 'pengesahan_3_kiri'), p3r: formText(letter, 'pengesahan_3_kanan'),
+      p4k: formText(letter, 'pengesahan_4_kiri'), p4r: formText(letter, 'pengesahan_4_kanan'),
+      p5k: formText(letter, 'pengesahan_5_kiri'), p5r: formText(letter, 'pengesahan_5_kanan'),
+      p6: cell('pengesahan_6', [
+        'Tiba di : SMA Negeri 1 Bancar Tuban', 'Pada Tanggal : ' + tglKembali,
+        'Kepala : SMA Negeri 1 Bancar Tuban', 'Nama : ' + kuasa, 'NIP : ' + kuasaNip]),
+      pemeriksaan: pick('pemeriksaan_perjalanan', [],
+        'Telah diperiksa, dengan keterangan bahwa perjalanan tersebut di atas benar dilakukan atas perintahnya dan semata-mata untuk kepentingan jabatan dalam waktu yang sesingkat-singkatnya'),
+      catatan: formText(letter, 'catatan_pengesahan'),
+      perhatian: (body.paras || []).join(' ').match(/Pengguna Anggaran \/ Kuasa Pengguna Anggaran[\s\S]*?kealpaannya\./)?.[0]?.replace('Surat Perjalanan Dinas ( SPD )','Surat Perintah Perjalanan Dinas (SPPD)').replace('Surat Perjalanan Dinas (SPD)','Surat Perintah Perjalanan Dinas (SPPD)')
+        || 'Pengguna Anggaran / Kuasa Pengguna Anggaran/Pejabat Pembuat Komitmen yang menerbitkan Surat Perintah Perjalanan Dinas (SPPD), pegawai yang melakukan perjalanan dinas, para pejabat yang mengesahkan tanggal berangkat/tiba, serta bendahara pengeluaran bertanggung jawab berdasarkan peraturan-peraturan Keuangan Negara, apabila Negara menderita rugi akibat kesalahan, kelalaian, dan kealpaannya.'
+    };
+  }
+  function parsePengesahanCell(text, kind) {
+    const fallback = kind === 'tiba'
+      ? [['Tiba di', ''], ['Pada Tanggal', ''], ['Kepala', '']]
+      : [['Berangkat dari', ''], ['Ke', ''], ['Pada Tanggal', ''], ['Kepala', '']];
+    const lines = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    if (!lines.length) return { rows: fallback, name: '', nip: '' };
+    const rows = []; let name = ''; let nip = '';
+    lines.forEach((line) => {
+      const parsed = parseLabelLine(line);
+      if (!parsed) { rows.push(['', line]); return; }
+      if (/^nama$/i.test(parsed.label)) name = parsed.value;
+      else if (/^nip\.?$/i.test(parsed.label)) nip = cleanNip(parsed.value);
+      else rows.push([parsed.label, parsed.value]);
+    });
+    return { rows: rows.length ? rows : fallback, name, nip };
+  }
+  function pengesahanCellHTML(text, kind, roman) {
+    const parsed = parsePengesahanCell(text, kind);
+    const rows = parsed.rows.map((r, i) => '<div class="sppd-kv">'
+      + '<span>' + (i === 0 && roman ? '<strong>' + esc(roman) + '</strong> ' : '')
+      + esc(r[0]) + '</span><span>:</span><span>' + multilineHTML(r[1]) + '</span></div>').join('');
+    return rows + '<div class="sppd-cell-sign"><div>('
+      + (parsed.name ? '<strong>' + esc(parsed.name) + '</strong>'
+        : '................................................') + ')</div>'
+      + '<div>NIP.' + (parsed.nip ? ' ' + esc(parsed.nip) : '') + '</div></div>';
+  }
+  function followerRows(text) {
+    return String(text || '').split('\n').map((x) => x.trim()).filter(Boolean)
+      .filter((x) => !/^tidak ada$/i.test(x)).map((line) => {
+        const parts = line.split('|').map((x) => x.trim());
+        return parts.length > 1 ? [parts[0], parts[1] || '', parts.slice(2).join(' | ')]
+          : [line, '', ''];
+      });
+  }
+  function sppdDisplayNumber(letter) {
+    const full = letter.number_full || '— (terkunci saat diajukan)';
+    const code = letter.classification_code || '400.3.10';
+    return full.startsWith(code + '/') ? full.slice(code.length + 1) : full;
+  }
+  function sppdHTML(letter, template, store, body, head, visual) {
+    const v = sppdValues(letter, template, store, body);
+    const number = sppdDisplayNumber(letter);
+    const numberHTML = esc(number).replace(/^([^/]+)/, '<strong>$1</strong>');
+    const sub = (items) => items.map((x) => '<div class="sppd-subline"><span>'
+      + esc(x[0]) + '.</span><span>' + esc(x[1]) + '</span></div>').join('');
+    const subVal = (items) => items.map((x) => '<div class="sppd-subline"><span>'
+      + esc(x[0]) + '</span><span>' + multilineHTML(x[1]) + '</span></div>').join('');
+    const followers = followerRows(v.pengikut);
+    const kpaBlock = '<div class="sppd-kpa"><div>Kuasa Pengguna Anggaran</div>'
+      + visual + '<div class="sppd-kpa-name">' + esc(v.kuasa || '(nama Kuasa Pengguna Anggaran)')
+      + '</div><div>NIP ' + esc(v.kuasaNip) + '</div></div>';
+    const row = (no, label, value) => '<tr><td class="spd-no">' + no + '</td><td>'
+      + label + '</td><td colspan="2">' + value + '</td></tr>';
+    const page1 = '<section class="sppd-page">' + head
+      + '<table class="sppd-meta-table"><tbody>'
+      + '<tr><td>Lembar ke</td><td>:</td><td>' + esc(formText(letter, 'lembar_ke') || '1') + '</td></tr>'
+      + '<tr><td>Kode Nomor</td><td>:</td><td>' + esc(letter.classification_code || '400.3.10') + '</td></tr>'
+      + '<tr><td>Nomor</td><td>:</td><td>' + numberHTML + '</td></tr></tbody></table>'
+      + '<div class="letter-title">SURAT PERINTAH PERJALANAN DINAS (SPPD)</div>'
+      + '<table class="spd-table sppd-main-table"><colgroup><col style="width:4.2%">'
+      + '<col style="width:32%"><col style="width:23.5%"><col style="width:40.3%"></colgroup><tbody>'
+      + row('1.', 'Kuasa Pengguna Anggaran', '<strong>' + multilineHTML(v.kuasa) + '</strong>')
+      + row('2.', 'Nama/NIP Pegawai Yang melaksanakan Perjalanan Dinas', '<strong>' + multilineHTML(v.pegawai) + '</strong>')
+      + row('3', sub([['a', 'Pangkat dan Golongan'], ['b', 'Jabatan/Instansi'], ['c', 'Tingkat Biaya Perjalanan Dinas']]),
+        subVal([['a.', v.pangkat], ['b.', v.jabatan], ['c.', v.tingkat]]))
+      + row('4.', 'Maksud Perjalanan Dinas', multilineHTML(v.maksud))
+      + row('5.', 'Alat Angkutan yang dipergunakan', multilineHTML(v.alat))
+      + row('6.', sub([['a', 'Tempat berangkat'], ['b', 'Tempat tujuan']]),
+        '<div>' + multilineHTML(v.tempatBerangkat) + '</div><div>' + multilineHTML(v.tempatTujuan) + '</div>')
+      + row('7.', sub([['a', 'Lamanya Perjalanan Dinas'], ['b', 'Tanggal Berangkat'], ['c', 'Tanggal Harus Kembali/Tiba di Tempat']]),
+        subVal([['a', v.lama], ['b', v.tglBerangkat], ['c', v.tglKembali]]))
+      + '<tr><td class="spd-no">8.</td><td>Pengikut : Nama</td><td>Tanggal Lahir</td><td>Keterangan</td></tr>'
+      + followers.map((f) => '<tr><td></td><td>' + esc(f[0]) + '</td><td>' + esc(f[1])
+        + '</td><td>' + esc(f[2]) + '</td></tr>').join('')
+      + row('9.', 'Pembebanan Anggaran' + sub([['a', 'Instansi'], ['b', 'Akun']]),
+        subVal([['a', v.instansi], ['b', v.akun]]))
+      + row('10.', 'Keterangan lain-lain', multilineHTML(v.keterangan))
+      + '</tbody></table>'
+      + '<div class="sppd-issued"><div class="sppd-kv"><span>Dikeluarkan di</span><span>:</span><span>Bancar</span></div>'
+      + '<div class="sppd-kv sppd-issued-date"><span>Tanggal</span><span>:</span><span>'
+      + esc(v.tanggalSurat) + '</span></div>' + kpaBlock + '</div></section>';
+    const approvalRow = (roman, left, right) => '<tr><td class="spd-no"><strong>' + roman
+      + '</strong></td><td>' + left + '</td><td>' + right + '</td></tr>';
+    const page2 = '<section class="sppd-page sppd-page-2">'
+      + '<table class="spd-table sppd-approval-table"><colgroup><col style="width:4%">'
+      + '<col style="width:44%"><col style="width:52%"></colgroup><tbody>'
+      + approvalRow('', '', pengesahanCellHTML(v.p1, 'berangkat', 'I.'))
+      + approvalRow('II.', pengesahanCellHTML(v.p2k, 'tiba'), pengesahanCellHTML(v.p2r, 'berangkat'))
+      + approvalRow('III.', pengesahanCellHTML(v.p3k, 'tiba'), pengesahanCellHTML(v.p3r, 'berangkat'))
+      + approvalRow('IV.', pengesahanCellHTML(v.p4k, 'tiba'), pengesahanCellHTML(v.p4r, 'berangkat'))
+      + approvalRow('V.', pengesahanCellHTML(v.p5k, 'tiba'), pengesahanCellHTML(v.p5r, 'berangkat'))
+      + approvalRow('VI.', pengesahanCellHTML(v.p6, 'tiba'), multilineHTML(v.pemeriksaan))
+      + '<tr><td class="spd-no"><strong>VII.</strong></td><td colspan="2"><strong>Catatan Lain-lain</strong>'
+      + (v.catatan ? '<div>' + multilineHTML(v.catatan) + '</div>' : '') + '</td></tr>'
+      + '<tr><td class="spd-no"><strong>VIII.</strong></td><td colspan="2"><strong>PERHATIAN:</strong><div>'
+      + esc(v.perhatian) + '</div></td></tr>'
+      + '</tbody></table><div class="sppd-issued">' + kpaBlock + '</div></section>';
+    return page1 + page2;
+  }
+  function laporanValues(letter, body) {
+    const map = bodyEntryMap(body);
+    const pick = (key, label, fallback) => formText(letter, key) || map[label.toLowerCase()] || fallback || '';
+    return {
+      nomor: pick('nomor_spt', 'Nomor'),
+      tanggalSpt: dateFieldText(letter, 'tanggal_spt') || map.tanggal || '',
+      maksud: pick('maksud_tujuan', 'MAKSUD DAN TUJUAN'),
+      waktu: pick('waktu_perjalanan', 'WAKTU PERJALANAN'),
+      petugas: pick('nama_petugas', 'NAMA PETUGAS'),
+      nip: cleanNip(pick('nip_petugas', 'NIP')),
+      daerah: pick('daerah_tujuan', 'DAERAH TUJUAN/PERTEMUAN'),
+      petunjuk: pick('petunjuk_arahan', 'PETUNJUK/ARAHAN YANG DIBERIKAN'),
+      tujuan: pick('tujuan_laporan', 'TUJUAN'),
+      saran: pick('saran_tindakan', 'SARAN/TINDAKAN', '-'),
+      lain: pick('lain_lain', 'LAIN-LAIN', '-')
+    };
+  }
+  function laporanHTML(letter, body) {
+    const v = laporanValues(letter, body);
+    const row = (roman, label, value, bold) => '<tr><td>' + roman + '</td><td>' + label
+      + '</td><td>:</td><td class="laporan-value">' + (bold ? '<strong>' : '')
+      + multilineHTML(value) + (bold ? '</strong>' : '') + '</td></tr>';
+    return '<section class="laporan-page"><div class="laporan-title">LAPORAN PERJALANAN DINAS</div>'
+      + '<table class="laporan-table"><colgroup><col style="width:7%"><col style="width:34%">'
+      + '<col style="width:3%"><col style="width:56%"></colgroup><tbody>'
+      + row('I', 'DASAR', 'Surat Perintah Tugas Kepala SMA Negeri 1 Bancar\nNomor : ' + v.nomor
+        + (v.tanggalSpt ? '\ntanggal : ' + v.tanggalSpt : ''))
+      + row('II', 'MAKSUD DAN TUJUAN', v.maksud)
+      + row('III', 'WAKTU PERJALANAN', v.waktu)
+      + row('IV', 'NAMA PETUGAS', v.petugas, true)
+      + row('V', 'DAERAH TUJUAN/PERTEMUAN', v.daerah)
+      + row('VI', 'PETUNJUK/ARAHAN YANG DIBERIKAN', v.petunjuk)
+      + row('VII', 'TUJUAN', v.tujuan)
+      + row('VIII', 'SARAN/TINDAKAN', v.saran)
+      + row('IX', 'LAIN - LAIN', v.lain)
+      + '</tbody></table><div class="laporan-sign"><div>Bancar,&nbsp;&nbsp;'
+      + esc(fmtDateShort(letter.letter_date)) + '</div><div>Yang Bertanggungjawab,</div>'
+      + '<div class="laporan-sign-space"></div><div><strong>' + esc(v.petugas)
+      + '</strong></div><div>NIP ' + esc(v.nip) + '</div></div></section>';
+  }
+
   function previewHTML(letter, store, opts) {
     const unit = store.unitBySlug(letter.unit_slug) || D.UNITS[0];
     const template = store.templateBySlug(letter.template_slug) || {};
@@ -604,6 +822,22 @@
           + 'tampil resmi setelah surat disetujui Staff TU.</div>'
         : '');
 
+    const firstSignatory = signatories[0] || {};
+    const sppdVisual = (unit.stamp_url || firstSignatory.signature_url)
+      ? '<div class="sign-visual' + (signedOfficial ? '' : ' sign-preview') + '">'
+        + (unit.stamp_url ? '<img class="stamp-img" src="' + esc(unit.stamp_url)
+          + '" alt="Stempel" style="width:' + (unit.stamp_width || 110) + 'px">' : '')
+        + (firstSignatory.signature_url ? '<img class="sign-img" src="'
+          + esc(firstSignatory.signature_url) + '" alt="Tanda tangan" style="width:'
+          + (firstSignatory.signature_width || 150) + 'px">' : '') + '</div>'
+      : '<div class="sppd-sign-space"></div>';
+    if (body.meta_style === 'spd') {
+      return '<article class="a4 a4-spd">'
+        + sppdHTML(letter, template, store, body, head, sppdVisual) + '</article>';
+    }
+    if (isLaporanTemplate(letter, template)) {
+      return '<article class="a4 a4-laporan">' + laporanHTML(letter, body) + '</article>';
+    }
     let lampiranPage = '';
     if (letter.participants && letter.participants.length) {
       lampiranPage = '<div class="lampiran-page"><div class="lampiran-label">Lampiran</div>'
@@ -872,7 +1106,7 @@
 
   function docxParagraph(line, opts) {
     const o = opts || {};
-    const bold = o.bold || /^[A-Z][A-Z /()]{8,}$/.test(String(line).trim());
+    const bold = o.bold != null ? o.bold : /^[A-Z][A-Z /()]{8,}$/.test(String(line).trim());
     const size = o.size || 22; // half-points: 11 pt
     const runs = String(line == null ? '' : line).split('\n').map((part, i) =>
       (i ? '<w:r><w:br/></w:r>' : '')
@@ -901,7 +1135,9 @@
       + '<w:bottom w:w="25" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>'
       + '<w:tblGrid>' + widths.map((w) => '<w:gridCol w:w="' + w + '"/>').join('') + '</w:tblGrid>'
       + rows.map((row) => '<w:tr>' + row.map((cell, i) =>
-        '<w:tc><w:tcPr><w:tcW w:w="' + widths[cell.col == null ? i : cell.col] + '" w:type="dxa"/>'
+        '<w:tc><w:tcPr><w:tcW w:w="' + (cell.width || widths[cell.col == null ? i : cell.col]) + '" w:type="dxa"/>'
+        + (cell.colspan ? '<w:gridSpan w:val="' + cell.colspan + '"/>' : '')
+        + (cell.borderBottom ? '<w:tcBorders><w:bottom w:val="' + cell.borderBottom + '" w:sz="8" w:color="555555"/></w:tcBorders>' : '')
         + (cell.rowspan ? '<w:vMerge w:val="restart"/>' : '')
         + (cell.vmerge ? '<w:vMerge/>' : '')
         + '<w:vAlign w:val="top"/></w:tcPr>'
@@ -939,6 +1175,102 @@
       }
       return docxParagraph(block.text, { align: 'both', after: spd ? 50 : 120, size, line: spd ? 275 : 300 });
     }).join('');
+  }
+
+
+  function docxPengesahanCell(text, kind, roman) {
+    const parsed = parsePengesahanCell(text, kind);
+    return parsed.rows.map((r, i) => (i === 0 && roman ? roman + ' ' : '')
+      + r[0] + ' : ' + r[1]).join('\n')
+       + '\n\n(' + (parsed.name || '................................................') + ')\nNIP.'
+      + (parsed.nip ? ' ' + parsed.nip : '');
+  }
+  function docxSPPD(letter, template, store, body, kopXml) {
+    const v = sppdValues(letter, template, store, body);
+    const sub = (items) => items.map((x) => x[0] + '. ' + x[1]).join('\n');
+    const subVal = (items) => items.map((x) => (x[0] ? x[0] + ' ' : '') + x[1]).join('\n');
+    const row = (no, label, value, bold) => [
+      { text: no, align: 'center' }, { text: label },
+      { text: value, colspan: 2, col: 2, width: 6436, bold: !!bold }];
+    const followers = followerRows(v.pengikut).map((f) => [
+      { text: '' }, { text: f[0] }, { text: f[1] }, { text: f[2] }]);
+    const kpa = docxTable([[{ text: '' }, {
+      text: 'Kuasa Pengguna Anggaran\n\n\n' + v.kuasa + '\nNIP ' + v.kuasaNip
+    }]], [5800, 4296], false, 20);
+    let xml = kopXml
+      + docxTable([
+        [{ text: '' }, { text: 'Lembar ke' }, { text: ':' }, { text: formText(letter, 'lembar_ke') || '1' }],
+        [{ text: '' }, { text: 'Kode Nomor' }, { text: ':' }, { text: letter.classification_code || '400.3.10' }],
+        [{ text: '' }, { text: 'Nomor' }, { text: ':' }, { text: sppdDisplayNumber(letter) }]
+      ], [5200, 1800, 250, 2846], false, 20)
+      + docxParagraph('SURAT PERINTAH PERJALANAN DINAS (SPPD)',
+        { align: 'center', bold: true, underline: true, size: 25, after: 110 })
+      + docxTable([
+        row('1.', 'Kuasa Pengguna Anggaran', v.kuasa, true),
+        row('2.', 'Nama/NIP Pegawai Yang melaksanakan Perjalanan Dinas', v.pegawai, true),
+        row('3', sub([['a', 'Pangkat dan Golongan'], ['b', 'Jabatan/Instansi'], ['c', 'Tingkat Biaya Perjalanan Dinas']]),
+          subVal([['a.', v.pangkat], ['b.', v.jabatan], ['c.', v.tingkat]])),
+        row('4.', 'Maksud Perjalanan Dinas', v.maksud),
+        row('5.', 'Alat Angkutan yang dipergunakan', v.alat),
+        row('6.', sub([['a', 'Tempat berangkat'], ['b', 'Tempat tujuan']]),
+          v.tempatBerangkat + '\n' + v.tempatTujuan),
+        row('7.', sub([['a', 'Lamanya Perjalanan Dinas'], ['b', 'Tanggal Berangkat'], ['c', 'Tanggal Harus Kembali/Tiba di Tempat']]),
+          subVal([['a', v.lama], ['b', v.tglBerangkat], ['c', v.tglKembali]])),
+        [{ text: '8.', align: 'center' }, { text: 'Pengikut : Nama' },
+          { text: 'Tanggal Lahir' }, { text: 'Keterangan' }]
+      ].concat(followers, [
+        row('9.', 'Pembebanan Anggaran\n' + sub([['a', 'Instansi'], ['b', 'Akun']]),
+          subVal([['a', v.instansi], ['b', v.akun]])),
+        row('10.', 'Keterangan lain-lain', v.keterangan)
+      ]), [427, 3233, 2364, 4072], true, 20)
+      + docxTable([[{ text: '' }, {
+        text: 'Dikeluarkan di : Bancar\nTanggal : ' + v.tanggalSurat
+      }]], [5800, 4296], false, 20)
+      + kpa
+      + '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
+      + docxTable([
+        [{ text: '' }, { text: '' }, { text: docxPengesahanCell(v.p1, 'berangkat', 'I.') }],
+        [{ text: 'II.', bold: true }, { text: docxPengesahanCell(v.p2k, 'tiba') },
+          { text: docxPengesahanCell(v.p2r, 'berangkat') }],
+        [{ text: 'III.', bold: true }, { text: docxPengesahanCell(v.p3k, 'tiba') },
+          { text: docxPengesahanCell(v.p3r, 'berangkat') }],
+        [{ text: 'IV.', bold: true }, { text: docxPengesahanCell(v.p4k, 'tiba') },
+          { text: docxPengesahanCell(v.p4r, 'berangkat') }],
+        [{ text: 'V.', bold: true }, { text: docxPengesahanCell(v.p5k, 'tiba') },
+          { text: docxPengesahanCell(v.p5r, 'berangkat') }],
+        [{ text: 'VI.', bold: true }, { text: docxPengesahanCell(v.p6, 'tiba') },
+          { text: v.pemeriksaan }],
+        [{ text: 'VII.', bold: true },
+          { text: 'Catatan Lain-lain' + (v.catatan ? '\n' + v.catatan : ''), colspan: 2, col: 1, width: 9512 }],
+        [{ text: 'VIII.', bold: true },
+          { text: 'PERHATIAN:\n' + v.perhatian, colspan: 2, col: 1, width: 9512 }]
+      ], [560, 4300, 5212], true, 19)
+      + kpa;
+    return xml;
+  }
+  function docxLaporan(letter, body) {
+    const v = laporanValues(letter, body);
+    const row = (roman, label, value, bold) => [
+      { text: roman, bold: false }, { text: label, bold: false }, { text: ':', bold: false },
+      { text: value, bold: !!bold, borderBottom: 'dotted' }];
+    return docxParagraph('LAPORAN PERJALANAN DINAS',
+      { align: 'center', bold: true, size: 26, after: 420 })
+      + docxTable([
+        row('I', 'DASAR', 'Surat Perintah Tugas Kepala SMA Negeri 1 Bancar\nNomor : ' + v.nomor
+          + (v.tanggalSpt ? '\ntanggal : ' + v.tanggalSpt : '')),
+        row('II', 'MAKSUD DAN TUJUAN', v.maksud),
+        row('III', 'WAKTU PERJALANAN', v.waktu),
+        row('IV', 'NAMA PETUGAS', v.petugas, true),
+        row('V', 'DAERAH TUJUAN/PERTEMUAN', v.daerah),
+        row('VI', 'PETUNJUK/ARAHAN YANG DIBERIKAN', v.petunjuk),
+        row('VII', 'TUJUAN', v.tujuan),
+        row('VIII', 'SARAN/TINDAKAN', v.saran),
+        row('IX', 'LAIN - LAIN', v.lain)
+      ], [700, 3400, 300, 5696], false, 22)
+      + docxTable([[{ text: '' }, {
+        text: 'Bancar,  ' + fmtDateShort(letter.letter_date)
+          + '\nYang Bertanggungjawab,\n\n\n\n' + v.petugas + '\nNIP ' + v.nip
+      }]], [5800, 4296], false, 22);
   }
 
   async function docxBlob(letter, store, opts) {
@@ -986,6 +1318,33 @@
     kopXml += '<w:p><w:pPr><w:pBdr><w:bottom w:val="double" w:sz="12" w:space="1" w:color="111111"/></w:pBdr>'
       + '<w:spacing w:after="' + (spdDocx ? 100 : 180) + '"/></w:pPr></w:p>';
 
+    if (body.meta_style === 'spd' || isLaporanTemplate(letter, template)) {
+      const paras = body.meta_style === 'spd'
+        ? docxSPPD(letter, template, store, body, kopXml)
+        : docxLaporan(letter, body);
+      const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        + 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+        + 'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>'
+        + paras
+        + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
+        + (body.meta_style === 'spd'
+          ? '<w:pgMar w:top="300" w:right="740" w:bottom="300" w:left="850"/></w:sectPr>'
+          : '<w:pgMar w:top="1000" w:right="900" w:bottom="700" w:left="1000"/></w:sectPr>')
+        + '</w:body></w:document>';
+      const files = [
+        { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>' },
+        { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
+        { name: 'word/document.xml', data: documentXml }
+      ];
+      if (logoBytes && body.meta_style === 'spd') {
+        files.push(
+          { name: 'word/_rels/document.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo-provinsi-jatim.png"/></Relationships>' },
+          { name: 'word/media/logo-provinsi-jatim.png', data: logoBytes }
+        );
+      }
+      return zipStored(files);
+    }
     /* DOCX memakai struktur blok yang sama dengan pratinjau HTML:
      * tabel SPPD dan tabel identitas tidak diratakan jadi paragraf. */
     const lampiran = (letter.form_data && letter.form_data.lampiran_teks)

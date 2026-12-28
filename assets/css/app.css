@@ -313,6 +313,33 @@ table.data tr.row-batal .letter-number{text-decoration:line-through}
 .a4-spd p{margin-bottom:7px}.a4-spd .sign-row{margin-top:12px}
 .a4-spd .sign-space{height:44px}.a4-spd .sign-visual{height:68px}
 .a4-spd .sign-img{max-height:68px}.a4-spd .stamp-img{max-height:72px}
+.a4-spd{padding:0}
+.sppd-page{padding:8mm 13mm 8mm 15mm;min-height:297mm;box-sizing:border-box}
+.sppd-page-2{break-before:page;page-break-before:always;padding-top:10mm}
+.sppd-meta-table{border-collapse:collapse;margin:10px 0 8px auto;min-width:43%}
+.sppd-meta-table td{padding:1px 5px 1px 0;vertical-align:top}
+.sppd-meta-table td:first-child{width:92px}.sppd-meta-table td:nth-child(2){width:14px}
+.sppd-main-table,.sppd-approval-table{margin:0;font-size:10pt;line-height:1.28}
+.sppd-main-table td,.sppd-approval-table td{border-color:#111;padding:3.5px 6px}
+.sppd-subline{display:grid;grid-template-columns:18px 1fr;gap:2px}
+.sppd-issued{margin:8px 0 0 auto;width:43%}
+.sppd-kv{display:grid;grid-template-columns:minmax(92px,1fr) 14px 1.25fr;gap:2px}
+.sppd-issued-date{border-bottom:1px solid #111;padding-bottom:1px}
+.sppd-kpa{margin-top:14px}.sppd-kpa-name{font-weight:bold}
+.sppd-sign-space{height:42px}
+.sppd-approval-table td{height:19mm}
+.sppd-approval-table tr:nth-child(6) td{height:23mm}
+.sppd-approval-table tr:nth-child(7) td,.spd-approval-table tr:nth-child(8) td{height:auto}
+.sppd-approval-table .sppd-kv{grid-template-columns:minmax(86px,42%) 12px 1fr}
+.sppd-cell-sign{margin-top:10px}
+.a4-laporan{padding:18mm 16mm 14mm 18mm;font-size:11pt;line-height:1.35}
+.laporan-title{text-align:center;font-weight:bold;font-size:13pt;margin:8px 0 28px}
+.laporan-table{width:100%;border-collapse:collapse}
+.laporan-table td{padding:5px 4px 7px;vertical-align:top}
+.laporan-value{border-bottom:2px dotted #555;white-space:normal}
+.laporan-sign{margin:28px 0 0 auto;width:43%}
+.laporan-sign-space{height:72px}
+
 
 /* unggah tanda tangan & stempel */
 .checker{
@@ -481,8 +508,10 @@ input[type="range"]{width:100%;min-height:44px;accent-color:var(--gold-dark)}
   .app-shell,.offline-bar,.toast-root,.modal-scrim,.notif-panel,.notif-scrim{display:none !important}
   .print-area{display:block}
   .print-area .a4{box-shadow:none;width:auto;max-width:none;margin:0;padding:0;font-size:11pt}
-  .print-area .a4-spd{font-size:9.6pt;line-height:1.28}
-  .print-area .a4-spd .spd-table{font-size:9.4pt}
+  .print-area .a4-spd{font-size:10.2pt;line-height:1.32}
+  .print-area .sppd-page{min-height:auto;padding:0}
+  .print-area .sppd-page-2{break-before:page}
+  .print-area .a4-laporan{padding:0}
   .print-area .a4-spd .sign-space{height:36px}
   .spd-table tr,.identity-table tr,.sign-row{break-inside:avoid}
   @page{size:A4;margin:16mm 18mm 16mm 20mm}

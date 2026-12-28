@@ -49,6 +49,7 @@
       t.meta_style = 'spd';
       t.titled = true;
       t.show_detail_table = false;
+      t.signatory_mode = 'none';
     }
     if ([
       'lolos-butuh-menerima-pns', 'lolos-butuh-melepas-pns',
@@ -77,6 +78,17 @@
       placeholder: f.placeholder || '',
       options: Array.isArray(f.options) ? f.options : []
     })).filter((f) => f.key && f.label);
+    /* Template SPPD/Laporan lama di database belum mempunyai field
+     * pengesahan I-VIII dan tanggal SPT. Suntikkan field bawaan yang
+     * belum ada agar wizard lengkap tanpa menunggu SQL 09; field dan
+     * redaksi hasil edit Admin tetap dipertahankan. */
+    if (['surat-perjalanan-dinas', 'laporan-perjalanan-dinas'].includes(t.slug)) {
+      const canonical = (D.TEMPLATES.find((x) => x.slug === t.slug) || {}).fields || [];
+      const have = new Set(t.fields.map((f) => f.key));
+      canonical.forEach((f) => {
+        if (!have.has(f.key)) t.fields.push(Object.assign({}, f));
+      });
+    }
     delete t.body_template;
     delete t.default_code;
     delete t.default_sifat;

@@ -270,7 +270,7 @@
     },
     {
       slug: 'surat-perjalanan-dinas', name: 'Surat Perintah Perjalanan Dinas (SPPD)',
-      units: ['sekolah'], code: '400.3.10', sifat: 'biasa', meta_label: 'Perihal', titled: true, meta_style: 'spd',
+      units: ['sekolah'], code: '400.3.10', sifat: 'biasa', meta_label: 'Perihal', titled: true, meta_style: 'spd', signatory_mode: 'none',
       opening: '', show_detail_table: false, participants_mode: 'tidak',
       description: 'Formulir Surat Perintah Perjalanan Dinas beserta pengesahan berangkat/tiba dan catatan perjalanan.',
       fields: [
@@ -287,13 +287,26 @@
         { key: 'lama_perjalanan', label: 'Lamanya perjalanan dinas', type: 'text', required: true, placeholder: 'Contoh: 1 hari' },
         { key: 'tanggal_berangkat', label: 'Tanggal berangkat', type: 'date', required: true, placeholder: '' },
         { key: 'tanggal_kembali', label: 'Tanggal harus kembali/tiba', type: 'date', required: true, placeholder: '' },
-        { key: 'pengikut', label: 'Pengikut (nama, tanggal lahir, keterangan)', type: 'textarea', required: false, placeholder: 'Contoh: tidak ada' },
+        { key: 'pengikut', label: 'Pengikut (satu orang per baris: Nama | Tanggal Lahir | Keterangan)', type: 'textarea', required: false, placeholder: 'Contoh: Nama Pengikut Contoh | 1 Januari 1990 | Pendamping' },
         { key: 'pembebanan_instansi', label: 'Pembebanan anggaran: instansi', type: 'text', required: false, placeholder: 'Contoh: SMA Negeri 1 Bancar' },
         { key: 'pembebanan_akun', label: 'Pembebanan anggaran: akun/kode rekening', type: 'text', required: false, placeholder: 'Contoh: Kode rekening ...' },
         { key: 'keterangan_lain', label: 'Keterangan lain-lain/dasar tugas', type: 'textarea', required: false, placeholder: 'Contoh: Dasar: tugas pokok sebagai ...' },
-        { key: 'pengesahan_perjalanan', label: 'Pengesahan berangkat/tiba dan catatan perjalanan', type: 'textarea', required: false, placeholder: 'Contoh: I. Berangkat dari ... ke ... pada tanggal ...' }
+        { key: 'kuasa_pengguna_anggaran_nip', label: 'NIP Kuasa Pengguna Anggaran', type: 'text', required: false, placeholder: 'Contoh: 19xxxxxxxxxxxxxx' },
+        { key: 'pengesahan_1', label: 'Pengesahan I (berangkat dari tempat kedudukan)', type: 'textarea', required: false, placeholder: 'Berangkat dari : SMA Negeri 1 Bancar\nKe : tempat tujuan\nPada Tanggal : tanggal berangkat\nKepala : SMA Negeri 1 Bancar Tuban\nNama : nama penandatangan contoh\nNIP : 19xxxxxxxxxxxxxx' },
+        { key: 'pengesahan_2_kiri', label: 'Pengesahan II kiri (tiba di tujuan)', type: 'textarea', required: false, placeholder: 'Tiba di : tempat tujuan\nPada Tanggal : tanggal tiba\nKepala :\nNama :\nNIP :' },
+        { key: 'pengesahan_2_kanan', label: 'Pengesahan II kanan (berangkat dari tujuan)', type: 'textarea', required: false, placeholder: 'Berangkat dari : tempat tujuan\nKe : SMA Negeri 1 Bancar Tuban\nPada Tanggal : tanggal berangkat\nKepala :\nNama :\nNIP :' },
+        { key: 'pengesahan_3_kiri', label: 'Pengesahan III kiri (tiba, bila ada)', type: 'textarea', required: false, placeholder: '' },
+        { key: 'pengesahan_3_kanan', label: 'Pengesahan III kanan (berangkat, bila ada)', type: 'textarea', required: false, placeholder: '' },
+        { key: 'pengesahan_4_kiri', label: 'Pengesahan IV kiri (tiba, bila ada)', type: 'textarea', required: false, placeholder: '' },
+        { key: 'pengesahan_4_kanan', label: 'Pengesahan IV kanan (berangkat, bila ada)', type: 'textarea', required: false, placeholder: '' },
+        { key: 'pengesahan_5_kiri', label: 'Pengesahan V kiri (tiba, bila ada)', type: 'textarea', required: false, placeholder: '' },
+        { key: 'pengesahan_5_kanan', label: 'Pengesahan V kanan (berangkat, bila ada)', type: 'textarea', required: false, placeholder: '' },
+        { key: 'pengesahan_6', label: 'Pengesahan VI (tiba kembali di tempat kedudukan)', type: 'textarea', required: false, placeholder: 'Tiba di : SMA Negeri 1 Bancar Tuban\nPada Tanggal : tanggal kembali\nKepala : SMA Negeri 1 Bancar Tuban\nNama : nama penandatangan contoh\nNIP : 19xxxxxxxxxxxxxx' },
+        { key: 'pemeriksaan_perjalanan', label: 'Pemeriksaan perjalanan (kanan VI)', type: 'textarea', required: false, placeholder: 'Contoh: Telah diperiksa, dengan keterangan bahwa perjalanan tersebut di atas benar dilakukan atas perintahnya dan semata-mata untuk kepentingan jabatan dalam waktu yang sesingkat-singkatnya' },
+        { key: 'catatan_pengesahan', label: 'VII. Catatan lain-lain', type: 'textarea', required: false, placeholder: '' },
+        { key: 'pengesahan_perjalanan', label: 'Pengesahan lama (cadangan data lama)', type: 'textarea', required: false, placeholder: '' }
       ],
-      body: '1. Kuasa Pengguna Anggaran : {kuasa_pengguna_anggaran}\n2. Nama/NIP Pegawai yang melaksanakan Perjalanan Dinas : {pegawai_nama_nip}\n3. Pangkat dan Golongan : {pegawai_pangkat}\nJabatan/Instansi : {pegawai_jabatan_instansi}\nTingkat Biaya Perjalanan Dinas : {tingkat_biaya}\n4. Maksud Perjalanan Dinas : {maksud_perjalanan}\n5. Alat Angkutan yang dipergunakan : {alat_angkutan}\n6. Tempat berangkat : {tempat_berangkat}\nTempat tujuan : {tempat_tujuan}\n7. Lamanya Perjalanan Dinas : {lama_perjalanan}\nTanggal Berangkat : {tanggal_berangkat}\nTanggal Harus Kembali/Tiba di Tempat : {tanggal_kembali}\n8. Pengikut : {pengikut}\n9. Pembebanan Anggaran\nInstansi : {pembebanan_instansi}\nAkun : {pembebanan_akun}\n10. Keterangan lain-lain : {keterangan_lain}\n\nDikeluarkan di : Bancar\nTanggal : {tanggal_surat}\nKuasa Pengguna Anggaran : {kuasa_pengguna_anggaran}\n\nPengesahan berangkat/tiba:\n{pengesahan_perjalanan}\n\nCatatan lain-lain dan perhatian: Pengguna Anggaran/Kuasa Pengguna Anggaran/Pejabat Pembuat Komitmen yang menerbitkan Surat Perintah Perjalanan Dinas (SPPD), pegawai yang melakukan perjalanan dinas, para pejabat yang mengesahkan tanggal berangkat/tiba, serta bendahara pengeluaran bertanggung jawab berdasarkan peraturan-peraturan Keuangan Negara, apabila Negara menderita rugi akibat kesalahan, kelalaian, dan kealpaannya.',
+      body: '1. Kuasa Pengguna Anggaran : {kuasa_pengguna_anggaran}\n2. Nama/NIP Pegawai yang melaksanakan Perjalanan Dinas : {pegawai_nama_nip}\n3. Pangkat dan Golongan : {pegawai_pangkat}\nJabatan/Instansi : {pegawai_jabatan_instansi}\nTingkat Biaya Perjalanan Dinas : {tingkat_biaya}\n4. Maksud Perjalanan Dinas : {maksud_perjalanan}\n5. Alat Angkutan yang dipergunakan : {alat_angkutan}\n6. Tempat berangkat : {tempat_berangkat}\nTempat tujuan : {tempat_tujuan}\n7. Lamanya Perjalanan Dinas : {lama_perjalanan}\nTanggal Berangkat : {tanggal_berangkat}\nTanggal Harus Kembali/Tiba di Tempat : {tanggal_kembali}\n8. Pengikut : {pengikut}\n9. Pembebanan Anggaran\nInstansi : {pembebanan_instansi}\nAkun : {pembebanan_akun}\n10. Keterangan lain-lain : {keterangan_lain}\n\nDikeluarkan di : Bancar\nTanggal : {tanggal_surat}\nKuasa Pengguna Anggaran\n{kuasa_pengguna_anggaran}\nNIP {kuasa_pengguna_anggaran_nip}\n\nI. {pengesahan_1}\nII. {pengesahan_2_kiri}\n{pengesahan_2_kanan}\nIII. {pengesahan_3_kiri}\n{pengesahan_3_kanan}\nIV. {pengesahan_4_kiri}\n{pengesahan_4_kanan}\nV. {pengesahan_5_kiri}\n{pengesahan_5_kanan}\nVI. {pengesahan_6}\n{pemeriksaan_perjalanan}\nVII. Catatan Lain-lain : {catatan_pengesahan}\nVIII. PERHATIAN: Pengguna Anggaran/Kuasa Pengguna Anggaran/Pejabat Pembuat Komitmen yang menerbitkan Surat Perintah Perjalanan Dinas (SPPD), pegawai yang melakukan perjalanan dinas, para pejabat yang mengesahkan tanggal berangkat/tiba, serta bendahara pengeluaran bertanggung jawab berdasarkan peraturan-peraturan Keuangan Negara, apabila Negara menderita rugi akibat kesalahan, kelalaian, dan kealpaannya.',
       closing: ''
     },
     {
@@ -303,6 +316,7 @@
       description: 'Laporan hasil perjalanan dinas berdasarkan Surat Perintah Tugas Kepala SMA Negeri 1 Bancar.',
       fields: [
         { key: 'nomor_spt', label: 'Nomor Surat Perintah Tugas', type: 'text', required: true, placeholder: 'Contoh: 000.1.2.3/.../101.6.22.6/2026' },
+        { key: 'tanggal_spt', label: 'Tanggal Surat Perintah Tugas', type: 'date', required: false, placeholder: '' },
         { key: 'maksud_tujuan', label: 'Maksud dan tujuan', type: 'textarea', required: true, placeholder: 'Contoh: melaksanakan tugas dalam rangka ...' },
         { key: 'waktu_perjalanan', label: 'Waktu perjalanan', type: 'text', required: true, placeholder: 'Contoh: 1 (satu) hari, Kamis, 3 Desember 2026' },
         { key: 'nama_petugas', label: 'Nama petugas', type: 'text', required: true, placeholder: 'Contoh: Nama Petugas Contoh' },
@@ -313,7 +327,7 @@
         { key: 'saran_tindakan', label: 'Saran/tindakan', type: 'textarea', required: false, placeholder: 'Contoh: -' },
         { key: 'lain_lain', label: 'Lain-lain', type: 'textarea', required: false, placeholder: 'Contoh: -' }
       ],
-      body: 'DASAR : Surat Perintah Tugas Kepala SMA Negeri 1 Bancar\nNomor : {nomor_spt}\nMAKSUD DAN TUJUAN : {maksud_tujuan}\nWAKTU PERJALANAN : {waktu_perjalanan}\nNAMA PETUGAS : {nama_petugas}\nDAERAH TUJUAN/PERTEMUAN : {daerah_tujuan}\nPETUNJUK/ARAHAN YANG DIBERIKAN : {petunjuk_arahan}\nTUJUAN : {tujuan_laporan}\nSARAN/TINDAKAN : {saran_tindakan}\nLAIN-LAIN : {lain_lain}\n\nBancar, {tanggal_surat}\nYang Bertanggungjawab,\n\n\n{nama_petugas}\nNIP. {nip_petugas}',
+      body: 'DASAR : Surat Perintah Tugas Kepala SMA Negeri 1 Bancar\nNomor : {nomor_spt}\ntanggal : {tanggal_spt}\nMAKSUD DAN TUJUAN : {maksud_tujuan}\nWAKTU PERJALANAN : {waktu_perjalanan}\nNAMA PETUGAS : {nama_petugas}\nDAERAH TUJUAN/PERTEMUAN : {daerah_tujuan}\nPETUNJUK/ARAHAN YANG DIBERIKAN : {petunjuk_arahan}\nTUJUAN : {tujuan_laporan}\nSARAN/TINDAKAN : {saran_tindakan}\nLAIN-LAIN : {lain_lain}\n\nBancar, {tanggal_surat}\nYang Bertanggungjawab,\n\n\n{nama_petugas}\nNIP. {nip_petugas}',
       closing: ''
     },
     {

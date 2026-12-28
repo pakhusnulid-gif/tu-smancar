@@ -203,7 +203,7 @@ Template awal diambil dari contoh surat yang benar-benar dipakai client.
 | 14 | Surat Pernyataan Lolos Butuh Melepas PNS | Sekolah | Kode 400.3.10.1; dasar kesediaan menerima, identitas pegawai, sekolah tujuan, alasan |
 | 15 | Surat Keterangan Penelitian | Sekolah | Identitas penandatangan dan peneliti, universitas/prodi/NIM, waktu dan judul penelitian |
 | 16 | Surat Pernyataan Kesediaan Menerima Siswa Pindah | Sekolah | Kode 400.3.12.1; identitas siswa, asal sekolah, alamat, alasan pindah |
-| 17 | Surat Perintah Perjalanan Dinas (SPPD) | Sekolah | Kode 400.3.10; meta Lembar ke/Kode Nomor/Nomor, tabel perjalanan 1–10, pengesahan dan catatan |
+| 17 | Surat Perintah Perjalanan Dinas (SPPD) | Sekolah | Kode 400.3.10; format persis client terbaru dua halaman A4: meta Lembar ke/Kode Nomor/Nomor, tabel 1–10 subbaris a/b/c, pengikut tiga kolom, blok Kuasa Pengguna Anggaran, pengesahan I–VIII, catatan dan perhatian |
 | 18 | Laporan Perjalanan Dinas | Sekolah | Kode rujukan SPT 000.1.2.3; dasar SPT, maksud, waktu, petugas, tujuan, arahan, saran, lain-lain, penanggung jawab petugas |
 
 ### Prinsip formulir template
@@ -551,10 +551,10 @@ Arsip `TEMPLATE_SURAT.rar` berisi sembilan DOCX unit Sekolah: pemberitahuan rapa
 
 Kop Sekolah memakai lambang Provinsi Jawa Timur di kiri, teks Pemerintah Provinsi Jawa Timur, Dinas Pendidikan, Sekolah Menengah Atas Negeri 1 Bancar, alamat Jalan Desa Bancar-Ngampelrejo, Bancar, Tuban 62354, telepon (0356) 4161711, faksimile -, pos-el sman1.bancar@yahoo.co.id, dan laman https://sman1bancar.sch.id/. Susunan ini konsisten di wizard, Detail Surat, editor template, Perbesar HP, cetak, PDF, JPG, dan DOCX.
 
-SQL 07, SQL 08, dan gabungan 02–08 idempoten. Redaksi yang sudah diubah Admin tidak ditimpa, kecuali Pemberitahuan Kegiatan Internal dan Permohonan Pemateri yang masih persis bawaan lama. Surat lama snapshot redaksinya tidak berubah; kop surat lama yang dibuka/diekspor ulang mengikuti kop provinsi terbaru, sedangkan scan final lama tetap apa adanya.
+SQL 07, SQL 08, SQL 09, dan gabungan 02–09 idempoten. Redaksi yang sudah diubah Admin tidak ditimpa, kecuali Pemberitahuan Kegiatan Internal dan Permohonan Pemateri yang masih persis bawaan lama. Surat lama snapshot redaksinya tidak berubah; kop surat lama yang dibuka/diekspor ulang mengikuti kop provinsi terbaru, sedangkan scan final lama tetap apa adanya.
 
 
 Istilah resmi template perjalanan adalah **SPPD (Surat Perintah Perjalanan Dinas)**. Nama file sumber Admin TU memakai SPPD, walaupun judul internal DOCX sumber masih tertulis Surat Perjalanan Dinas (SPD); aplikasi mengikuti istilah resmi SPPD. Slug lama `surat-perjalanan-dinas` dan nilai internal `meta_style=spd` dipertahankan agar data lama tidak putus. Snapshot surat yang sudah diajukan tidak diubah; draft dan surat baru memakai SPPD.
 
-WYSIWYG SPPD: pratinjau editor/wizard/detail, cetak browser, PDF, dan JPG memakai render A4 yang sama; SPPD dirender sebagai tabel formulir bernomor 1–10 dan blok identitas label–nilai sebagai tabel sejajar. DOCX memakai struktur tabel yang sama.
-Normalisasi data lama SPPD/identitas: slug/judul SPPD memaksa gaya meta SPPD dan tabel 1–10 walaupun `meta_style` database lama atau redaksi tersimpan satu paragraf/literal `\n`; template identitas baru memaksa gaya judul dan tabel label–nilai. Normalisasi hanya struktur tampil, redaksi Admin tidak dibuang. SQL 08 membersihkan meta/redaksi bawaan rapat di database secara idempoten.
+WYSIWYG SPPD format client terbaru dua halaman A4 (dokumen sumber Letter dinormalkan ke A4): tabel 1–10, pengikut tiga kolom, blok Kuasa Pengguna Anggaran, pengesahan I–VIII, catatan/perhatian; Laporan I–IX bergaris titik tanpa kop. Pratinjau editor/wizard/detail, cetak, PDF, JPG memakai render yang sama dan DOCX memakai tabel yang sama.
+Normalisasi data lama SPPD/identitas: slug/judul SPPD memaksa gaya meta SPPD dan tabel 1–10 walaupun `meta_style` database lama atau redaksi tersimpan satu paragraf/literal `\n`; template identitas baru memaksa gaya judul dan tabel label–nilai. Normalisasi hanya struktur tampil, redaksi Admin tidak dibuang. Field pengesahan I–VIII/tanggal SPT disuntikkan ke template lama saat dimuat; SQL 08/09 membersihkan meta, field, dan redaksi bawaan di database secara idempoten.
